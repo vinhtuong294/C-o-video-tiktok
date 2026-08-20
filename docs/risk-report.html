@@ -1,0 +1,1580 @@
+<meta charset="utf-8" />
+<title>Rủi ro dữ liệu TikTok Scraper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap"
+/>
+
+<style>
+  /* ---------- tokens: light is the base palette ---------- */
+  :root {
+    --ground: #f7f8fa;
+    --surface: #ffffff;
+    --surface-sub: #eef1f5;
+    --ink: #16191f;
+    --ink-soft: #5a6472;
+    --ink-faint: #8b95a3;
+    --rule: #dfe3e9;
+    --rule-strong: #c4cbd5;
+
+    --signal: #2f5d50;
+    --signal-soft: #e3ede9;
+
+    --p0: #b3261e;
+    --p0-soft: #fbe9e7;
+    --p1: #a65600;
+    --p1-soft: #fceedc;
+    --p2: #6f6414;
+    --p2-soft: #f6f2da;
+    --p3: #5a6472;
+    --p3-soft: #eceff3;
+
+    --void: #e7c9c6;
+    --void-line: #b3261e;
+
+    --shadow:
+      0 1px 2px rgba(22, 25, 31, 0.06), 0 8px 24px -16px rgba(22, 25, 31, 0.28);
+
+    --measure: 68ch;
+    --step--1: 0.8125rem;
+    --step-0: 1rem;
+    --step-1: 1.1875rem;
+    --step-2: 1.5rem;
+    --step-3: 2rem;
+    --step-4: 2.75rem;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #0f1216;
+      --surface: #171b21;
+      --surface-sub: #1e242c;
+      --ink: #e6e9ee;
+      --ink-soft: #a2acba;
+      --ink-faint: #77828f;
+      --rule: #272e38;
+      --rule-strong: #3a434f;
+
+      --signal: #7fc0a9;
+      --signal-soft: #16261f;
+
+      --p0: #f28b82;
+      --p0-soft: #2b1614;
+      --p1: #e0a44b;
+      --p1-soft: #2a1e0f;
+      --p2: #cfc271;
+      --p2-soft: #26230f;
+      --p3: #a2acba;
+      --p3-soft: #1e242c;
+
+      --void: #3a1d1b;
+      --void-line: #f28b82;
+
+      --shadow:
+        0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 24px -16px rgba(0, 0, 0, 0.8);
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground: #0f1216;
+    --surface: #171b21;
+    --surface-sub: #1e242c;
+    --ink: #e6e9ee;
+    --ink-soft: #a2acba;
+    --ink-faint: #77828f;
+    --rule: #272e38;
+    --rule-strong: #3a434f;
+
+    --signal: #7fc0a9;
+    --signal-soft: #16261f;
+
+    --p0: #f28b82;
+    --p0-soft: #2b1614;
+    --p1: #e0a44b;
+    --p1-soft: #2a1e0f;
+    --p2: #cfc271;
+    --p2-soft: #26230f;
+    --p3: #a2acba;
+    --p3-soft: #1e242c;
+
+    --void: #3a1d1b;
+    --void-line: #f28b82;
+
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 8px 24px -16px rgba(0, 0, 0, 0.8);
+  }
+
+  /* ---------- base ---------- */
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family:
+      "IBM Plex Sans",
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      "Segoe UI",
+      sans-serif;
+    font-size: var(--step-0);
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: clamp(1.75rem, 4vw, 4rem) clamp(1.1rem, 4vw, 2.5rem) 6rem;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(2.75rem, 5vw, 4.25rem);
+  }
+
+  h1,
+  h2,
+  h3,
+  .eyebrow {
+    font-family:
+      "IBM Plex Sans Condensed", "IBM Plex Sans", ui-sans-serif, sans-serif;
+    text-wrap: balance;
+  }
+
+  h1 {
+    font-size: clamp(2rem, 5.5vw, var(--step-4));
+    font-weight: 700;
+    letter-spacing: -0.021em;
+    line-height: 1.08;
+    margin: 0;
+  }
+
+  h2 {
+    font-size: clamp(1.35rem, 3.4vw, var(--step-2));
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    line-height: 1.2;
+    margin: 0;
+  }
+
+  h3 {
+    font-size: var(--step-1);
+    font-weight: 600;
+    letter-spacing: -0.006em;
+    margin: 0;
+  }
+
+  p {
+    margin: 0;
+    max-width: var(--measure);
+  }
+
+  a {
+    color: var(--signal);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+  }
+  a:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+
+  code,
+  .mono,
+  td.mono {
+    font-family:
+      "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.86em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  code {
+    background: var(--surface-sub);
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 0.08em 0.34em;
+    word-break: break-word;
+  }
+
+  .eyebrow {
+    font-size: var(--step--1);
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    margin: 0;
+  }
+
+  section {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  .stack-sm {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  /* ---------- masthead ---------- */
+  .masthead {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    padding-bottom: 2rem;
+    border-bottom: 2px solid var(--ink);
+  }
+
+  .masthead .lede {
+    font-size: clamp(1.05rem, 2.4vw, var(--step-1));
+    color: var(--ink-soft);
+    max-width: 60ch;
+  }
+
+  .meta-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 2rem;
+    padding-top: 0.25rem;
+  }
+
+  .meta-strip div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+  .meta-strip dt {
+    font-size: 0.6875rem;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    font-weight: 600;
+  }
+  .meta-strip dd {
+    margin: 0;
+    font-size: var(--step--1);
+  }
+
+  /* ---------- stat tiles ---------- */
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .tile {
+    background: var(--surface);
+    padding: 1.15rem 1.25rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .tile .figure {
+    font-family: "IBM Plex Sans Condensed", sans-serif;
+    font-size: clamp(1.85rem, 4.6vw, 2.4rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .tile .figure span {
+    font-size: 0.5em;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  .tile .label {
+    font-size: var(--step--1);
+    color: var(--ink-soft);
+    line-height: 1.4;
+  }
+  .tile.is-critical .figure {
+    color: var(--p0);
+  }
+  .tile.is-signal .figure {
+    color: var(--signal);
+  }
+
+  /* ---------- callout ---------- */
+  .callout {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--p0);
+    border-radius: 0 6px 6px 0;
+    padding: 1.15rem 1.35rem;
+    box-shadow: var(--shadow);
+  }
+  .callout.is-signal {
+    border-left-color: var(--signal);
+  }
+  .callout p {
+    max-width: 64ch;
+  }
+  .callout .eyebrow {
+    color: var(--p0);
+  }
+  .callout.is-signal .eyebrow {
+    color: var(--signal);
+  }
+
+  /* ---------- timeline chart ---------- */
+  .chart-frame {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 1.35rem 1.35rem 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    box-shadow: var(--shadow);
+    overflow-x: auto;
+  }
+  .chart-frame svg {
+    display: block;
+    min-width: 34rem;
+    width: 100%;
+    height: auto;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 1.4rem;
+    font-size: var(--step--1);
+    color: var(--ink-soft);
+  }
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .swatch {
+    width: 0.85rem;
+    height: 0.85rem;
+    border-radius: 2px;
+    flex: none;
+  }
+  .swatch.scan {
+    background: var(--signal);
+  }
+  .swatch.void {
+    background: var(--void);
+    border: 1px solid var(--void-line);
+  }
+  .swatch.ok {
+    background: var(--surface-sub);
+    border: 1px solid var(--rule-strong);
+  }
+
+  /* ---------- causal chain ---------- */
+  .chain {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0.55rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    counter-reset: none;
+  }
+  .chain li {
+    flex: 1 1 11rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--rule-strong);
+    border-radius: 4px;
+    padding: 0.85rem 0.95rem 1rem;
+    position: relative;
+  }
+  .chain li:last-child {
+    border-top-color: var(--p0);
+  }
+  .chain li:first-child {
+    border-top-color: var(--p1);
+  }
+  .chain .step {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    color: var(--ink-faint);
+    text-transform: uppercase;
+  }
+  .chain .what {
+    font-size: var(--step--1);
+    line-height: 1.45;
+  }
+  .chain li:last-child .what {
+    color: var(--p0);
+    font-weight: 500;
+  }
+
+  /* ---------- tables ---------- */
+  .table-frame {
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    overflow-x: auto;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 40rem;
+    font-size: var(--step--1);
+  }
+  .table-frame.is-narrow table {
+    min-width: 28rem;
+  }
+
+  thead th {
+    text-align: left;
+    font-family: "IBM Plex Sans Condensed", sans-serif;
+    font-size: 0.6875rem;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    font-weight: 600;
+    padding: 0.7rem 0.85rem;
+    border-bottom: 1px solid var(--rule-strong);
+    background: var(--surface-sub);
+    white-space: nowrap;
+  }
+
+  tbody td {
+    padding: 0.72rem 0.85rem;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+    line-height: 1.5;
+  }
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  td.num {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-align: right;
+  }
+  td.id {
+    font-family: "IBM Plex Mono", monospace;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--ink-soft);
+  }
+  td.sev {
+    white-space: nowrap;
+  }
+  caption {
+    caption-side: bottom;
+    text-align: left;
+    padding: 0.7rem 0.85rem;
+    font-size: 0.75rem;
+    color: var(--ink-faint);
+    line-height: 1.5;
+  }
+
+  /* ---------- severity chips ---------- */
+  .chip {
+    display: inline-block;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    padding: 0.16rem 0.45rem;
+    border-radius: 3px;
+    border: 1px solid currentColor;
+    white-space: nowrap;
+  }
+  .chip.p0 {
+    color: var(--p0);
+    background: var(--p0-soft);
+  }
+  .chip.p1 {
+    color: var(--p1);
+    background: var(--p1-soft);
+  }
+  .chip.p2 {
+    color: var(--p2);
+    background: var(--p2-soft);
+  }
+  .chip.p3 {
+    color: var(--p3);
+    background: var(--p3-soft);
+  }
+  .chip.ok {
+    color: var(--signal);
+    background: var(--signal-soft);
+  }
+
+  /* ---------- phases ---------- */
+  .phases {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+
+  details.phase {
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  details.phase[open] {
+    box-shadow: var(--shadow);
+  }
+
+  summary.phase-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.8rem;
+    padding: 0.95rem 1.15rem;
+    cursor: pointer;
+    list-style: none;
+    border-left: 3px solid var(--rule-strong);
+  }
+  summary.phase-head::-webkit-details-marker {
+    display: none;
+  }
+  details.phase[open] summary.phase-head {
+    border-bottom: 1px solid var(--rule);
+  }
+  details.phase.urgent summary.phase-head {
+    border-left-color: var(--p0);
+  }
+  details.phase.core summary.phase-head {
+    border-left-color: var(--signal);
+  }
+
+  .phase-no {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--ink-faint);
+    flex: none;
+    padding-top: 0.1rem;
+  }
+  .phase-title {
+    font-family: "IBM Plex Sans Condensed", sans-serif;
+    font-weight: 600;
+    font-size: 1.0625rem;
+    flex: 1 1 auto;
+    letter-spacing: -0.004em;
+  }
+  .phase-tag {
+    font-size: 0.6875rem;
+    color: var(--ink-soft);
+    flex: none;
+  }
+  .phase-body {
+    padding: 1.1rem 1.15rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+  }
+  .phase-body ul {
+    margin: 0;
+    padding-left: 1.15rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.42rem;
+    max-width: var(--measure);
+  }
+  .phase-body li {
+    line-height: 1.55;
+  }
+
+  /* ---------- misc ---------- */
+  .note {
+    font-size: var(--step--1);
+    color: var(--ink-soft);
+    max-width: var(--measure);
+  }
+  hr.rule {
+    border: 0;
+    border-top: 1px solid var(--rule);
+    margin: 0;
+  }
+  .footer {
+    font-size: var(--step--1);
+    color: var(--ink-faint);
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding-top: 1.75rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+</style>
+
+<div class="page">
+  <header class="masthead">
+    <div class="stack-sm">
+      <p class="eyebrow">Báo cáo điều tra &middot; tiktok-scraper</p>
+      <h1>Rủi ro dữ liệu TikTok Scraper</h1>
+    </div>
+    <p class="lede">
+      Service crash và mất từng đoạn lịch sử không phải hai sự cố riêng biệt. Đó
+      là một chuỗi nhân quả duy nhất, và mắt cuối của chuỗi là toàn bộ dữ liệu
+      bị xoá sạch.
+    </p>
+    <dl class="meta-strip">
+      <div>
+        <dt>Phạm vi</dt>
+        <dd>api-server.js, channel-history.js, video-cache.js</dd>
+      </div>
+      <div>
+        <dt>Dữ liệu phân tích</dt>
+        <dd>65 channel &middot; 975 chuỗi video &middot; 472 mốc scan</dd>
+      </div>
+      <div>
+        <dt>Rủi ro ghi nhận</dt>
+        <dd>14 &mdash; trong đó 4 mức P0</dd>
+      </div>
+    </dl>
+  </header>
+
+  <section>
+    <div class="stack-sm">
+      <p class="eyebrow">Tóm tắt điều hành</p>
+      <h2>Crash làm mất dữ liệu, vì dữ liệu nằm trong chính thứ bị crash</h2>
+    </div>
+
+    <p>
+      Lịch sử scan được ghi vào <code>channel-history/</code>, mà thư mục này
+      nằm trong writable layer của container trên Render &mdash; không phải
+      Persistent Disk. Mọi lần container dựng lại đều xoá sạch thư mục đó. Vì
+      service có nhiều nguyên nhân crash chưa được xử lý, container dựng lại
+      thường xuyên, nên dữ liệu bị mất thường xuyên.
+    </p>
+
+    <div class="tiles">
+      <div class="tile is-critical">
+        <div class="figure">88,5<span>%</span></div>
+        <div class="label">
+          của cửa sổ quan sát 125,5 giờ là blackout bất thường
+        </div>
+      </div>
+      <div class="tile is-critical">
+        <div class="figure">94,0<span> giờ</span></div>
+        <div class="label">
+          blackout dài nhất, ảnh hưởng 65/65 channel cùng lúc
+        </div>
+      </div>
+      <div class="tile is-signal">
+        <div class="figure">0<span>/975</span></div>
+        <div class="label">
+          chuỗi video có lỗ hổng nội bộ &mdash; dữ liệu mất theo khối, không lẻ
+          tẻ
+        </div>
+      </div>
+      <div class="tile">
+        <div class="figure">4</div>
+        <div class="label">
+          rủi ro P0 đang trực tiếp gây mất dữ liệu hoặc downtime
+        </div>
+      </div>
+    </div>
+
+    <div class="callout">
+      <p class="eyebrow">Chuỗi nhân quả</p>
+      <ol class="chain">
+        <li>
+          <span class="step">Nguyên nhân</span
+          ><span class="what"
+            >Chromium OOM, CAPTCHA đóng băng, hoặc unhandled rejection</span
+          >
+        </li>
+        <li>
+          <span class="step">Hệ quả 1</span
+          ><span class="what"
+            >Process chết &mdash; không có handler nào ghi lại lý do</span
+          >
+        </li>
+        <li>
+          <span class="step">Hệ quả 2</span
+          ><span class="what">Render dựng container mới từ image</span>
+        </li>
+        <li>
+          <span class="step">Hệ quả 3</span
+          ><span class="what"
+            >Writable layer bị thay thế, <code>channel-history/</code> biến
+            mất</span
+          >
+        </li>
+        <li>
+          <span class="step">Kết quả</span
+          ><span class="what"
+            >Toàn bộ lịch sử mất sạch. Delta không tính được vì mốc so sánh
+            không còn.</span
+          >
+        </li>
+      </ol>
+      <p class="note">
+        Sửa nguyên nhân crash mà không chuyển chỗ lưu thì mỗi lần deploy vẫn xoá
+        sạch dữ liệu. Sửa chỗ lưu mà không sửa crash thì vẫn mất từng đoạn dài.
+        Phải làm cả hai.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <div class="stack-sm">
+      <p class="eyebrow">Bằng chứng đo được</p>
+      <h2>Hai khoảng trống chiếm gần chín phần mười cửa sổ quan sát</h2>
+    </div>
+
+    <p>
+      Trục thời gian dưới đây dựng từ 472 mốc <code>scannedAt</code> thực tế
+      trong 65 file lịch sử. Các mốc gom thành 5 phiên scan. Nhịp bình thường
+      giữa hai phiên là 3,3&ndash;4,0 giờ; hai khoảng trống 94,0 giờ và 17,1 giờ
+      nằm ngoài nhịp đó hoàn toàn.
+    </p>
+
+    <figure class="chart-frame" style="margin: 0">
+      <svg
+        viewBox="0 0 1000 152"
+        role="img"
+        aria-label="Trục thời gian từ 13/08 đến 18/08/2026 cho thấy 5 phiên scan ngắn và hai khoảng blackout dài 94,0 giờ và 17,1 giờ."
+      >
+        <g
+          style="fill: var(--void-line)"
+          font-family="IBM Plex Mono, monospace"
+          font-size="12.5"
+          font-weight="500"
+        >
+          <text x="401" y="26" text-anchor="middle">
+            94,0 giờ không có dữ liệu
+          </text>
+          <text x="873" y="26" text-anchor="middle">17,1 giờ</text>
+        </g>
+        <g
+          style="stroke: var(--void-line)"
+          stroke-width="1"
+          fill="none"
+          opacity=".55"
+        >
+          <path d="M41.5 34 L41.5 40 L760.4 40 L760.4 34" />
+          <path d="M807.7 34 L807.7 40 L938.2 40 L938.2 34" />
+        </g>
+
+        <rect
+          x="20"
+          y="52"
+          width="960"
+          height="36"
+          rx="2"
+          style="fill: var(--surface-sub); stroke: var(--rule-strong)"
+          stroke-width="1"
+        />
+
+        <g
+          style="fill: var(--void); stroke: var(--void-line)"
+          stroke-width="1"
+          stroke-dasharray="3 2.5"
+        >
+          <rect x="41.5" y="52" width="718.9" height="36" />
+          <rect x="807.7" y="52" width="130.5" height="36" />
+        </g>
+
+        <g style="fill: var(--signal)">
+          <rect x="20" y="52" width="21.5" height="36" />
+          <rect x="760.4" y="52" width="5.1" height="36" />
+          <rect x="790.6" y="52" width="17.1" height="36" />
+          <rect x="938.2" y="52" width="3.7" height="36" />
+          <rect x="972.8" y="52" width="7.2" height="36" />
+        </g>
+
+        <g
+          style="fill: var(--ink-faint)"
+          font-family="IBM Plex Mono, monospace"
+          font-size="10.5"
+        >
+          <text x="30.7" y="103" text-anchor="middle">170</text>
+          <text x="763" y="103" text-anchor="middle">43</text>
+          <text x="799" y="112" text-anchor="middle">149</text>
+          <text x="940" y="103" text-anchor="middle">35</text>
+          <text x="976" y="112" text-anchor="middle">75</text>
+        </g>
+
+        <g style="stroke: var(--rule-strong)" stroke-width="1">
+          <path d="M185 88 L185 94" />
+          <path d="M368.6 88 L368.6 94" />
+          <path d="M552.1 88 L552.1 94" />
+          <path d="M735.7 88 L735.7 94" />
+          <path d="M919.2 88 L919.2 94" />
+        </g>
+        <g
+          style="fill: var(--ink-soft)"
+          font-family="IBM Plex Mono, monospace"
+          font-size="11"
+        >
+          <text x="20" y="134">13/08</text>
+          <text x="185" y="134" text-anchor="middle">14/08</text>
+          <text x="368.6" y="134" text-anchor="middle">15/08</text>
+          <text x="552.1" y="134" text-anchor="middle">16/08</text>
+          <text x="735.7" y="134" text-anchor="middle">17/08</text>
+          <text x="919.2" y="134" text-anchor="middle">18/08</text>
+        </g>
+        <text
+          x="980"
+          y="148"
+          text-anchor="end"
+          style="fill: var(--ink-faint)"
+          font-family="IBM Plex Mono, monospace"
+          font-size="9.5"
+        >
+          giờ UTC
+        </text>
+      </svg>
+      <div class="legend">
+        <span
+          ><i class="swatch scan"></i>Phiên scan (số = mốc dữ liệu ghi
+          được)</span
+        >
+        <span><i class="swatch void"></i>Blackout bất thường</span>
+        <span><i class="swatch ok"></i>Khoảng nghỉ theo nhịp bình thường</span>
+      </div>
+    </figure>
+
+    <div class="table-frame">
+      <table>
+        <thead>
+          <tr>
+            <th>Phiên</th>
+            <th>Bắt đầu (UTC)</th>
+            <th>Kéo dài</th>
+            <th class="num">Mốc dữ liệu</th>
+            <th>Khoảng trống ngay trước</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="id">S1</td>
+            <td class="mono">13/08 02:25</td>
+            <td class="mono">2,82 h</td>
+            <td class="num">170</td>
+            <td>&mdash;</td>
+          </tr>
+          <tr>
+            <td class="id">S2</td>
+            <td class="mono">17/08 03:13</td>
+            <td class="mono">0,66 h</td>
+            <td class="num">43</td>
+            <td><span class="chip p0">94,0 h</span></td>
+          </tr>
+          <tr>
+            <td class="id">S3</td>
+            <td class="mono">17/08 07:10</td>
+            <td class="mono">2,24 h</td>
+            <td class="num">149</td>
+            <td><span class="chip ok">3,3 h</span></td>
+          </tr>
+          <tr>
+            <td class="id">S4</td>
+            <td class="mono">18/08 02:28</td>
+            <td class="mono">0,49 h</td>
+            <td class="num">35</td>
+            <td><span class="chip p0">17,1 h</span></td>
+          </tr>
+          <tr>
+            <td class="id">S5</td>
+            <td class="mono">18/08 07:00</td>
+            <td class="mono">0,95 h</td>
+            <td class="num">75</td>
+            <td><span class="chip ok">4,0 h</span></td>
+          </tr>
+        </tbody>
+        <caption>
+          Nhịp bình thường 3,3&ndash;4,0 giờ giữa hai phiên. Hai khoảng trống
+          được đánh dấu đỏ lệch khỏi nhịp đó 4&ndash;23 lần.
+        </caption>
+      </table>
+    </div>
+
+    <div class="callout is-signal">
+      <p class="eyebrow">Suy luận then chốt</p>
+      <p>
+        <strong>0 trên 975</strong> chuỗi video có mốc bị thiếu ở giữa vòng đời
+        của nó. Nếu nguyên nhân là file hỏng lẻ tẻ hay lỗi ghi từng channel, các
+        lỗ hổng sẽ rải rác và không đồng bộ. Ở đây mọi channel mất dữ liệu cùng
+        một khoảnh khắc và cùng phục hồi một khoảnh khắc &mdash; đặc trưng của
+        việc <em>toàn bộ tiến trình dừng chạy</em>, không phải lỗi lưu trữ cục
+        bộ.
+      </p>
+      <p class="note">
+        Khoảng trống 94,0 giờ cũng khớp chính xác với hành vi của rủi ro R4: cờ
+        CAPTCHA là biến global chỉ xoá được bằng tay, nên một lần TikTok bung
+        captcha sẽ đóng băng toàn bộ scraping cho tới khi có người phát hiện và
+        can thiệp.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <div class="stack-sm">
+      <p class="eyebrow">Sổ rủi ro</p>
+      <h2>14 rủi ro, xếp theo mức độ</h2>
+    </div>
+
+    <p>
+      Thang đánh giá: <span class="chip p0">P0</span> đang trực tiếp gây mất dữ
+      liệu hoặc downtime &middot; <span class="chip p1">P1</span> gây crash hoặc
+      mất dữ liệu trong điều kiện thường gặp &middot;
+      <span class="chip p2">P2</span> làm suy giảm chất lượng dữ liệu hoặc hiệu
+      năng &middot; <span class="chip p3">P3</span> nợ kỹ thuật.
+    </p>
+
+    <div class="table-frame">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Mức</th>
+            <th>Rủi ro</th>
+            <th>Hệ quả nếu không xử lý</th>
+            <th>Vị trí</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="id">R1</td>
+            <td class="sev"><span class="chip p0">P0</span></td>
+            <td>
+              <strong>Dữ liệu nằm trong container layer.</strong>
+              <code>channel-history/</code> mặc định trỏ vào thư mục ứng dụng,
+              Render deploy bằng Docker mà không có Persistent Disk.
+            </td>
+            <td>
+              Xoá sạch lịch sử mỗi lần deploy, restart, crash hoặc dời instance.
+            </td>
+            <td class="mono">api-server.js:128&ndash;131</td>
+          </tr>
+          <tr>
+            <td class="id">R2</td>
+            <td class="sev"><span class="chip p0">P0</span></td>
+            <td>
+              <strong
+                ><code>readStore()</code> xoá dữ liệu khi gặp lỗi đọc.</strong
+              >
+              Khối <code>catch</code> bắt mọi lỗi rồi trả về store rỗng, sau đó
+              bị ghi đè lên file thật.
+            </td>
+            <td>
+              Một lỗi đọc tạm thời (EMFILE, EIO, JSON cắt cụt) xoá vĩnh viễn
+              lịch sử một channel. Không log, response vẫn báo thành công.
+            </td>
+            <td class="mono">channel-history.js:87&ndash;97</td>
+          </tr>
+          <tr>
+            <td class="id">R3</td>
+            <td class="sev"><span class="chip p0">P0</span></td>
+            <td>
+              <strong>Health check không phát hiện Chrome đã chết.</strong> Chỉ
+              kiểm tra <code>globalBrowser</code> khác null, không kiểm tra còn
+              kết nối; không có handler <code>disconnected</code> và không có cơ
+              chế relaunch.
+            </td>
+            <td>
+              Service zombie: trả 200 OK trong khi mọi request thất bại. Render
+              không restart, sự cố kéo dài đến khi có người phát hiện.
+            </td>
+            <td class="mono">api-server.js:663</td>
+          </tr>
+          <tr>
+            <td class="id">R4</td>
+            <td class="sev"><span class="chip p0">P0</span></td>
+            <td>
+              <strong>CAPTCHA đóng băng vĩnh viễn.</strong> Cờ global chỉ được
+              xoá qua hai endpoint gọi bằng tay. Không timeout, không expiry,
+              không thử lại.
+            </td>
+            <td>
+              Một lần TikTok bung captcha là dừng toàn bộ scraping vô thời hạn.
+              Đây là nguyên nhân khớp với blackout 94,0 giờ.
+            </td>
+            <td class="mono">api-server.js:203&ndash;209</td>
+          </tr>
+          <tr>
+            <td class="id">R5</td>
+            <td class="sev"><span class="chip p1">P1</span></td>
+            <td>
+              <strong>Không có handler lỗi cấp process.</strong> Thiếu cả
+              <code>uncaughtException</code> và <code>unhandledRejection</code>;
+              Node v24 mặc định kết thúc process.
+            </td>
+            <td>
+              Crash im lặng, không có stack trace để chẩn đoán. Không thể biết
+              vì sao service chết.
+            </td>
+            <td class="mono">api-server.js:1986</td>
+          </tr>
+          <tr>
+            <td class="id">R6</td>
+            <td class="sev"><span class="chip p1">P1</span></td>
+            <td>
+              <strong>Không có graceful shutdown.</strong> Render gửi SIGTERM
+              mỗi lần deploy nhưng không có handler nào.
+            </td>
+            <td>
+              Request đang chạy bị cắt, <code>writeStore</code> đứt giữa
+              <code>writeFile</code> và <code>rename</code>, để lại file tạm mồ
+              côi và mất snapshot.
+            </td>
+            <td class="mono">api-server.js:1986</td>
+          </tr>
+          <tr>
+            <td class="id">R7</td>
+            <td class="sev"><span class="chip p1">P1</span></td>
+            <td>
+              <strong>Ghi file không có fsync.</strong> Dùng
+              <code>writeFile</code> rồi <code>rename</code> nhưng không fsync
+              file lẫn thư mục.
+            </td>
+            <td>
+              Khi bị SIGKILL, rename có thể đã ghi nhận trong khi nội dung chưa
+              kịp xuống đĩa, để lại file 0 byte &mdash; và file đó lập tức kích
+              hoạt R2.
+            </td>
+            <td class="mono">channel-history.js:99&ndash;103</td>
+          </tr>
+          <tr>
+            <td class="id">R8</td>
+            <td class="sev"><span class="chip p1">P1</span></td>
+            <td>
+              <strong>Không giới hạn concurrency và bộ nhớ.</strong>
+              <code>/api/channel</code> không có cổng chặn nào; chế độ backfill
+              giữ tới 5000 object JSON thô, mảng <code>responseTasks</code> chỉ
+              tăng không giảm, 200 vòng scroll.
+            </td>
+            <td>
+              Chromium OOM trên gói 512 MB. Đây là nguồn crash chính, và crash
+              kích hoạt R1.
+            </td>
+            <td class="mono">api-server.js:924, 975, 1029</td>
+          </tr>
+          <tr>
+            <td class="id">R9</td>
+            <td class="sev"><span class="chip p1">P1</span></td>
+            <td>
+              <strong><code>initBrowser()</code> nuốt lỗi launch.</strong> Bắt
+              lỗi, in log, không rethrow và không thử lại.
+            </td>
+            <td>
+              Launch thất bại một lần là <code>globalBrowser</code> null vĩnh
+              viễn, health check trả 503 mãi mà không tự phục hồi.
+            </td>
+            <td class="mono">api-server.js:657&ndash;659</td>
+          </tr>
+          <tr>
+            <td class="id">R10</td>
+            <td class="sev"><span class="chip p2">P2</span></td>
+            <td>
+              <strong>Ring buffer cắt dữ liệu cũ trong im lặng.</strong> Giới
+              hạn 500 bản ghi mỗi video, <code>splice</code> bỏ bản cũ nhất mà
+              không log.
+            </td>
+            <td>
+              Ở nhịp 15 phút đã cấu hình (96 scan/ngày) chỉ giữ được
+              <strong>~5,2 ngày</strong> lịch sử. Phần cũ nhất &mdash; cũng là
+              phần giá trị nhất để phân tích tăng trưởng &mdash; mất trước.
+            </td>
+            <td class="mono">channel-history.js:141&ndash;143</td>
+          </tr>
+          <tr>
+            <td class="id">R11</td>
+            <td class="sev"><span class="chip p2">P2</span></td>
+            <td>
+              <strong>Không an toàn khi có nhiều process.</strong> Write queue
+              chỉ tồn tại trong bộ nhớ một process, không có file lock, mà mỗi
+              lần ghi là đọc&ndash;sửa&ndash;ghi toàn bộ file.
+            </td>
+            <td>
+              Lost update khi Render chạy nhiều instance hoặc khi hai container
+              chồng nhau lúc deploy: snapshot của process kia mất hoàn toàn.
+            </td>
+            <td class="mono">channel-history.js:81, 106&ndash;114</td>
+          </tr>
+          <tr>
+            <td class="id">R12</td>
+            <td class="sev"><span class="chip p2">P2</span></td>
+            <td>
+              <strong>Chi phí ghi tăng tuyến tính.</strong> Mỗi scan parse và
+              viết lại toàn bộ file, khoảng 1,3 MB ở mức bão hoà.
+            </td>
+            <td>
+              <code>JSON.parse</code> đồng bộ chặn event loop, làm chậm mọi
+              request khác; ghi khoảng 8 GB mỗi ngày cho lượng dữ liệu chỉ vài
+              chục MB.
+            </td>
+            <td class="mono">channel-history.js:99&ndash;103</td>
+          </tr>
+          <tr>
+            <td class="id">R13</td>
+            <td class="sev"><span class="chip p2">P2</span></td>
+            <td>
+              <strong>Lỗi lưu snapshot bị che.</strong> Khi ghi lịch sử thất bại
+              chỉ có <code>console.error</code>, nhưng response vẫn trả
+              <code>status: "success"</code>.
+            </td>
+            <td>
+              Client và scheduler không biết dữ liệu chưa được lưu, nên không
+              thể thử lại. Mất dữ liệu hoàn toàn vô hình.
+            </td>
+            <td class="mono">api-server.js:1276&ndash;1281</td>
+          </tr>
+          <tr>
+            <td class="id">R14</td>
+            <td class="sev"><span class="chip p3">P3</span></td>
+            <td>
+              <strong>Dọn page không nhất quán.</strong> Có chỗ
+              <code>page.close()</code> kèm <code>.catch()</code>, có chỗ không.
+            </td>
+            <td>
+              Lỗi khi đóng page sau khi response đã gửi tạo log rác và rò rỉ
+              page trong trường hợp biên.
+            </td>
+            <td class="mono">api-server.js:1528, 1784, 1896, 1982</td>
+          </tr>
+        </tbody>
+        <caption>
+          Vị trí code tính theo trạng thái repo ngày 18/08/2026. R1, R2, R7 và
+          R11 cùng tác động lên một điểm: độ bền của lịch sử scan.
+        </caption>
+      </table>
+    </div>
+
+    <div class="callout">
+      <p class="eyebrow">Hai rủi ro cộng hưởng</p>
+      <p>
+        <strong>R7 tạo ra đúng loại file mà R2 sẽ xoá.</strong> Container bị
+        OOM-kill để lại file JSON cắt cụt (R7); lần scan sau
+        <code>JSON.parse</code> thất bại, <code>readStore</code> trả store rỗng
+        và ghi đè (R2). Một lần crash biến thành mất sạch dữ liệu của channel
+        đó. Hai rủi ro này phải được sửa cùng nhau.
+      </p>
+    </div>
+  </section>
+
+  <section>
+    <div class="stack-sm">
+      <p class="eyebrow">Hướng khắc phục</p>
+      <h2>Chặn thiệt hại trước, chuyển kho lưu sau</h2>
+    </div>
+
+    <p>
+      Kế hoạch chia hai đợt deploy. Đợt một chỉ gồm các thay đổi không cần
+      schema, deploy được ngay để chặn thiệt hại. Đợt hai chuyển chỗ lưu sang
+      Postgres append-only &mdash; đây mới là thứ giải quyết gốc rễ R1.
+    </p>
+
+    <p class="note">
+      Phần lớn hạ tầng cần thiết đã có trong repo:
+      <code>proxy-circuit.js</code> là circuit breaker đầy đủ với cooldown và
+      probe nửa mở, dùng lại được nguyên vẹn cho R4;
+      <code>createSerialDownloadScheduler</code> trong
+      <code>video-cache.js</code> là cổng chặn tuần tự, giải R8;
+      <code>pg</code> và một <code>Pool</code> đang chạy sẵn. Không cần thêm
+      dependency nào.
+    </p>
+
+    <div class="phases">
+      <details class="phase">
+        <summary class="phase-head">
+          <span class="phase-no">Phase 0</span>
+          <span class="phase-title">Chuẩn bị an toàn</span>
+          <span class="phase-tag">đã xong</span>
+        </summary>
+        <div class="phase-body">
+          <ul>
+            <li>
+              Sao lưu <code>channel-history/</code> ra ngoài repo &mdash; 65
+              file này là bản duy nhất tồn tại và đang không được git theo dõi.
+            </li>
+            <li>
+              Commit riêng phần thay đổi đang dở trong
+              <code>api-server.js</code> (1733 dòng thêm / 1434 dòng xoá) để
+              diff của phần khắc phục sạch và dễ review.
+            </li>
+            <li>
+              Tạo nhánh <code>fix/data-durability-and-crash-recovery</code> từ
+              <code>main</code>.
+            </li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="phase urgent" open>
+        <summary class="phase-head">
+          <span class="phase-no">Phase 1</span>
+          <span class="phase-title"
+            >Hotfix &mdash; deploy được ngay, không đổi schema</span
+          >
+          <span class="phase-tag">R2 R3 R4 R5 R6 R7 R9 R10 R13 R14</span>
+        </summary>
+        <div class="phase-body">
+          <ul>
+            <li>
+              <strong>R2</strong> &mdash; <code>readStore</code> chỉ trả store
+              rỗng khi lỗi là <code>ENOENT</code>; mọi lỗi khác rethrow. Không
+              bao giờ ghi đè dữ liệu chưa đọc được.
+            </li>
+            <li>
+              <strong>R7</strong> &mdash; fsync file descriptor và fsync thư mục
+              quanh <code>rename</code>; dọn file <code>.tmp</code> mồ côi khi
+              khởi động.
+            </li>
+            <li>
+              <strong>R2, R10, R12</strong> &mdash; ghi thêm
+              <code>&lt;username&gt;.ndjson</code> append-only song song, mỗi
+              dòng một snapshot. Append không viết lại file nên không thể mất dữ
+              liệu cũ; file tổng hợp hạ xuống vai trò cache, rebuild được từ
+              NDJSON.
+            </li>
+            <li>
+              <strong>R10</strong> &mdash; bỏ giới hạn 500 bản ghi, và log rõ
+              mỗi lần cắt thay vì <code>splice</code> im lặng.
+            </li>
+            <li>
+              <strong>R3, R9</strong> &mdash; health check dùng
+              <code>isConnected()</code>; thêm handler
+              <code>disconnected</code> và relaunch có backoff;
+              <code>initBrowser</code> thử lại thay vì nuốt lỗi.
+            </li>
+            <li>
+              <strong>R4</strong> &mdash; tạo một instance
+              <code>createProxyCircuit</code> thứ hai cho CAPTCHA với cooldown
+              cấu hình được. Sau cooldown, circuit tự cho đúng một request probe
+              đi thử xem captcha còn hay hết. Không viết logic mới.
+            </li>
+            <li>
+              <strong>R5, R6</strong> &mdash; handler
+              <code>uncaughtException</code> và
+              <code>unhandledRejection</code> ghi stack đầy đủ rồi exit có chủ
+              đích; handler SIGTERM drain request đang chạy, dừng scheduler,
+              flush write queue, đóng browser.
+            </li>
+            <li>
+              <strong>R13</strong> &mdash; response trả thêm
+              <code>historyPersisted</code> để client biết snapshot đã lưu được
+              hay chưa.
+            </li>
+            <li>
+              <strong>R1</strong> &mdash; cảnh báo rõ khi khởi động nếu thư mục
+              lịch sử nằm trong thư mục ứng dụng, và phơi trạng thái đó ra
+              health check. Đây chỉ là làm cho rủi ro nhìn thấy được, chưa phải
+              bản sửa.
+            </li>
+          </ul>
+          <p class="note">
+            Deploy kèm đợt này: nâng Render lên tối thiểu 1 GB RAM. README đã
+            ghi &ldquo;1 GB sẽ ổn định hơn&rdquo; &mdash; nên coi là bắt buộc,
+            không phải tuỳ chọn.
+          </p>
+        </div>
+      </details>
+
+      <details class="phase core">
+        <summary class="phase-head">
+          <span class="phase-no">Phase 2</span>
+          <span class="phase-title"
+            >Chuyển kho lưu sang Postgres append-only</span
+          >
+          <span class="phase-tag">R1 R11 R12</span>
+        </summary>
+        <div class="phase-body">
+          <ul>
+            <li>
+              Bảng <code>channel_video_snapshots</code> với khoá chính
+              <code>(channel_handle, video_id, scanned_at)</code> &mdash; khoá
+              này khiến việc ghi trùng trở thành vô hại, giải R11.
+            </li>
+            <li>
+              Thêm adapter Postgres vào <code>channel-history.js</code>, chọn
+              backend qua option <code>pool</code>.
+              <strong
+                >Giữ nguyên chữ ký <code>recordSnapshot</code> và
+                <code>getHistory</code></strong
+              >
+              &mdash; cả service chỉ gọi hai method này ở đúng hai chỗ, nên đổi
+              backend không phải sửa call site nào.
+            </li>
+            <li>
+              Ghi bằng một câu <code>INSERT ... ON CONFLICT DO NOTHING</code>;
+              delta chuyển sang window function <code>LAG</code> thay vì tính
+              trong JS.
+            </li>
+            <li>
+              Test không cần DB thật: truyền <code>pool</code> giả ghi lại câu
+              SQL và trả row dựng sẵn. Thêm integration test bật bằng biến môi
+              trường cho DB thật.
+            </li>
+            <li>
+              Nếu không cấu hình connection string, fallback về backend file đã
+              hardened ở Phase 1 kèm log cảnh báo.
+            </li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="phase core">
+        <summary class="phase-head">
+          <span class="phase-no">Phase 3</span>
+          <span class="phase-title">Nạp 65 file lịch sử hiện có</span>
+          <span class="phase-tag">bảo toàn dữ liệu</span>
+        </summary>
+        <div class="phase-body">
+          <ul>
+            <li>
+              Script one-off đọc <code>channel-history/*.json</code> và nạp vào
+              bảng mới, idempotent nhờ
+              <code>ON CONFLICT DO NOTHING</code> &mdash; chạy lại không nhân
+              bản.
+            </li>
+            <li>
+              Đối chiếu sau khi nạp: số liệu trong DB phải khớp 975 chuỗi video
+              và 472 mốc scan đo được từ file.
+            </li>
+            <li>
+              Giữ nguyên thư mục <code>channel-history/</code> làm archive,
+              không xoá.
+            </li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="phase">
+        <summary class="phase-head">
+          <span class="phase-no">Phase 4</span>
+          <span class="phase-title">Chống OOM</span>
+          <span class="phase-tag">R8</span>
+        </summary>
+        <div class="phase-body">
+          <ul>
+            <li>
+              Tách <code>createSerialDownloadScheduler</code> ra thành module
+              riêng với error factory truyền vào, rồi dùng nó làm cổng chặn cho
+              <code>/api/channel</code>: tối đa một scrape đồng thời, có delay
+              giữa các lần &mdash; đồng thời giảm rủi ro bị TikTok chặn.
+            </li>
+            <li>
+              Hạ <code>TIKTOK_CHANNEL_BACKFILL_MAX_VIDEOS</code> xuống mức phù
+              hợp với RAM thực tế của container.
+            </li>
+            <li>
+              Cắt mảng <code>responseTasks</code> sau mỗi lần
+              <code>allSettled</code> thay vì để phình vô hạn; xả
+              <code>capturedItems</code> theo chunk trong vòng scroll.
+            </li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="phase">
+        <summary class="phase-head">
+          <span class="phase-no">Phase 5</span>
+          <span class="phase-title">Kiểm chứng và review</span>
+          <span class="phase-tag">bằng chứng trước khi kết luận</span>
+        </summary>
+        <div class="phase-body">
+          <ul>
+            <li>
+              Mỗi thay đổi viết test đỏ trước. Baseline hiện tại 47/47 test pass
+              với <code>node:test</code>.
+            </li>
+            <li>
+              <strong>R2</strong> &mdash; mock <code>readFile</code> throw
+              <code>EACCES</code>, assert file không bị ghi đè và lỗi được
+              propagate.
+            </li>
+            <li>
+              <strong>R4</strong> &mdash; inject <code>now</code> theo đúng
+              pattern có sẵn trong <code>proxy-circuit.test.js</code>, assert
+              sau cooldown chỉ đúng một probe được cho qua.
+            </li>
+            <li>
+              <strong>R3</strong> &mdash; kill process Chromium bằng tay, health
+              check phải chuyển sang 503 và log phải cho thấy relaunch.
+            </li>
+            <li>
+              <strong>R11</strong> &mdash; gọi <code>recordSnapshot</code> hai
+              lần cùng một <code>scannedAt</code>, số dòng trong DB chỉ tăng
+              một.
+            </li>
+            <li>
+              End-to-end: gọi <code>/api/channel</code> hai lần cách nhau, lần
+              hai phải có delta khác null và
+              <code>historyPersisted: true</code>.
+            </li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section>
+    <div class="stack-sm">
+      <p class="eyebrow">Đối chiếu</p>
+      <h2>Rủi ro nào được giải quyết ở đâu</h2>
+    </div>
+    <div class="table-frame is-narrow">
+      <table>
+        <thead>
+          <tr>
+            <th>Rủi ro</th>
+            <th>Mức</th>
+            <th>Xử lý ở</th>
+            <th>Trạng thái sau kế hoạch</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="id">R1</td>
+            <td><span class="chip p0">P0</span></td>
+            <td>Phase 2 <span class="note">(Phase 1 chỉ phơi ra)</span></td>
+            <td>Giải quyết gốc</td>
+          </tr>
+          <tr>
+            <td class="id">R2</td>
+            <td><span class="chip p0">P0</span></td>
+            <td>Phase 1</td>
+            <td>Giải quyết gốc</td>
+          </tr>
+          <tr>
+            <td class="id">R3</td>
+            <td><span class="chip p0">P0</span></td>
+            <td>Phase 1</td>
+            <td>Giải quyết gốc</td>
+          </tr>
+          <tr>
+            <td class="id">R4</td>
+            <td><span class="chip p0">P0</span></td>
+            <td>Phase 1</td>
+            <td>Tự phục hồi sau cooldown</td>
+          </tr>
+          <tr>
+            <td class="id">R5</td>
+            <td><span class="chip p1">P1</span></td>
+            <td>Phase 1</td>
+            <td>Giải quyết gốc</td>
+          </tr>
+          <tr>
+            <td class="id">R6</td>
+            <td><span class="chip p1">P1</span></td>
+            <td>Phase 1</td>
+            <td>Giải quyết gốc</td>
+          </tr>
+          <tr>
+            <td class="id">R7</td>
+            <td><span class="chip p1">P1</span></td>
+            <td>Phase 1</td>
+            <td>Giải quyết gốc</td>
+          </tr>
+          <tr>
+            <td class="id">R8</td>
+            <td><span class="chip p1">P1</span></td>
+            <td>Phase 4</td>
+            <td>Giảm thiểu &plus; tăng RAM</td>
+          </tr>
+          <tr>
+            <td class="id">R9</td>
+            <td><span class="chip p1">P1</span></td>
+            <td>Phase 1</td>
+            <td>Giải quyết gốc</td>
+          </tr>
+          <tr>
+            <td class="id">R10</td>
+            <td><span class="chip p2">P2</span></td>
+            <td>Phase 1</td>
+            <td>Giải quyết gốc</td>
+          </tr>
+          <tr>
+            <td class="id">R11</td>
+            <td><span class="chip p2">P2</span></td>
+            <td>Phase 2</td>
+            <td>Giải quyết gốc</td>
+          </tr>
+          <tr>
+            <td class="id">R12</td>
+            <td><span class="chip p2">P2</span></td>
+            <td>Phase 2</td>
+            <td>Giải quyết gốc</td>
+          </tr>
+          <tr>
+            <td class="id">R13</td>
+            <td><span class="chip p2">P2</span></td>
+            <td>Phase 1</td>
+            <td>Giải quyết gốc</td>
+          </tr>
+          <tr>
+            <td class="id">R14</td>
+            <td><span class="chip p3">P3</span></td>
+            <td>Phase 1</td>
+            <td>Giải quyết gốc</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="stack-sm">
+      <p class="eyebrow">Điều kiện tiên quyết</p>
+      <h2>Hai thứ cần chốt trước khi vào Phase 2</h2>
+    </div>
+    <div class="callout">
+      <p class="eyebrow">Cần quyền ghi trên Postgres</p>
+      <p>
+        Phương án đã chọn là dùng chung database với ORCAS VIDEO &mdash; nơi
+        đang chứa bảng <code>trending_channels</code>. Nhưng pool hiện tại được
+        ghi chú là read-only và connection string đang để trống. Phase 2 cần một
+        user có quyền <code>INSERT</code> trên bảng mới. Nếu việc này bị chặn,
+        phương án dự phòng là backend file đã hardened ở Phase 1 &mdash; suy
+        giảm nhưng không mất dữ liệu.
+      </p>
+    </div>
+    <div class="callout is-signal">
+      <p class="eyebrow">Sao lưu đã thực hiện</p>
+      <p>
+        65 file lịch sử đã được sao lưu ra ngoài repo trước khi bắt đầu bất kỳ
+        thay đổi nào. Đây là bản duy nhất tồn tại của 5 ngày dữ liệu và đang
+        không được git theo dõi, nên mọi thao tác trên thư mục này đều không thể
+        hoàn tác nếu không có bản sao.
+      </p>
+    </div>
+  </section>
+
+  <div class="footer">
+    <p>Báo cáo điều tra service <code>tiktok-scraper</code></p>
+    <p>
+      Số liệu trong báo cáo được tính trực tiếp từ 65 file trong
+      <code>channel-history/</code> và từ mã nguồn tại trạng thái repo cùng
+      ngày. Vị trí code có thể lệch sau khi áp dụng các thay đổi trong kế hoạch.
+    </p>
+  </div>
+</div>

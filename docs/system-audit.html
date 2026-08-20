@@ -1,0 +1,1652 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Audit hệ thống TikTok Scraper API</title>
+    <style>
+      :root {
+        --bg: #f6f7f9;
+        --surface: #fff;
+        --surface-2: #f0f2f5;
+        --border: #dde1e7;
+        --text: #15181d;
+        --dim: #5c6472;
+        --accent: #1f6feb;
+        --accent-soft: #e7f0ff;
+        --fe: #7c5cff;
+        --be: #0f9d76;
+        --db: #c9762a;
+        --ext: #cf4055;
+        --ok: #15803d;
+        --warn: #b45309;
+        --bad: #c2323f;
+        --peak: #7e35d6;
+        --info: #1f6feb;
+        --cell: #f8fafc;
+        --code: #f1f3f6;
+        --shadow:
+          0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.09);
+        --mono:
+          ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #0d1117;
+          --surface: #151b23;
+          --surface-2: #1b222b;
+          --border: #2a323c;
+          --text: #e6edf3;
+          --dim: #98a2b0;
+          --accent: #58a6ff;
+          --accent-soft: #16283f;
+          --fe: #a78bfa;
+          --be: #3fd0a5;
+          --db: #eda75f;
+          --ext: #f2748a;
+          --ok: #22c55e;
+          --warn: #f59e0b;
+          --bad: #ef4444;
+          --peak: #a855f7;
+          --info: #60a5fa;
+          --cell: #0b1224;
+          --code: #10161d;
+          --shadow: none;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-2: #1b222b;
+        --border: #2a323c;
+        --text: #e6edf3;
+        --dim: #98a2b0;
+        --accent: #58a6ff;
+        --accent-soft: #16283f;
+        --fe: #a78bfa;
+        --be: #3fd0a5;
+        --db: #eda75f;
+        --ext: #f2748a;
+        --ok: #22c55e;
+        --warn: #f59e0b;
+        --bad: #ef4444;
+        --peak: #a855f7;
+        --info: #60a5fa;
+        --cell: #0b1224;
+        --code: #10161d;
+        --shadow: none;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          15px/1.62 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          "Helvetica Neue",
+          Arial,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .wrap {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 44px 24px 96px;
+      }
+      header.doc {
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 26px;
+        margin-bottom: 34px;
+      }
+      .eyebrow {
+        font-size: 11.5px;
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+        color: var(--accent);
+        font-weight: 700;
+      }
+      h1 {
+        font-size: 32px;
+        line-height: 1.16;
+        margin: 0.34em 0 0.3em;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+      }
+      .lede {
+        color: var(--dim);
+        max-width: 74ch;
+        margin: 0;
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 18px;
+      }
+      .meta span {
+        font: 600 11.5px/1 var(--mono);
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        padding: 6px 9px;
+        color: var(--dim);
+      }
+      .part {
+        margin: 54px 0 6px;
+        padding: 20px 22px;
+        border-radius: 12px;
+        background: linear-gradient(
+          135deg,
+          var(--accent-soft),
+          transparent 70%
+        );
+        border: 1px solid var(--border);
+      }
+      .part .tag {
+        font: 800 11px/1 var(--mono);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      .part h2.part-title {
+        border: none;
+        margin: 8px 0 6px;
+        padding: 0;
+        font-size: 24px;
+      }
+      .part p {
+        margin: 0;
+        color: var(--dim);
+        max-width: 82ch;
+      }
+      h2 {
+        font-size: 19.5px;
+        margin: 44px 0 14px;
+        letter-spacing: -0.01em;
+        padding-top: 20px;
+        border-top: 1px solid var(--border);
+        text-wrap: balance;
+        scroll-margin-top: 16px;
+      }
+      h2.nolead {
+        border-top: none;
+        padding-top: 0;
+      }
+      h3 {
+        font-size: 14.5px;
+        margin: 26px 0 9px;
+        letter-spacing: 0.005em;
+      }
+      h4 {
+        font-size: 13px;
+        margin: 18px 0 7px;
+        color: var(--dim);
+        text-transform: uppercase;
+        letter-spacing: 0.07em;
+      }
+      p {
+        margin: 0 0 12px;
+        max-width: 82ch;
+      }
+      ul,
+      ol {
+        margin: 0 0 12px;
+        padding-left: 22px;
+        max-width: 82ch;
+      }
+      li {
+        margin-bottom: 5px;
+      }
+      code {
+        font-family: var(--mono);
+        font-size: 12.6px;
+        background: var(--code);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 1px 5px;
+      }
+      pre {
+        background: var(--code);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 13px 15px;
+        overflow-x: auto;
+        margin: 0 0 14px;
+      }
+      pre code {
+        background: none;
+        border: none;
+        padding: 0;
+        font-size: 12.3px;
+        line-height: 1.7;
+        white-space: pre;
+      }
+      a {
+        color: var(--accent);
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 18px 20px;
+        box-shadow: var(--shadow);
+        margin: 0 0 16px;
+      }
+      .card > :last-child {
+        margin-bottom: 0;
+      }
+      .tbl-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        background: var(--surface);
+        margin: 0 0 16px;
+        box-shadow: var(--shadow);
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        min-width: 560px;
+        font-size: 13.4px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 9px 13px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      th {
+        background: var(--surface-2);
+        font-weight: 650;
+        font-size: 11.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--dim);
+        white-space: nowrap;
+      }
+      tr:last-child td {
+        border-bottom: none;
+      }
+      td code {
+        font-size: 12px;
+      }
+      td.num {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .note {
+        border-left: 3px solid var(--accent);
+        background: var(--accent-soft);
+        border-radius: 0 8px 8px 0;
+        padding: 13px 16px;
+        margin: 0 0 16px;
+        font-size: 14px;
+      }
+      .note strong {
+        display: block;
+        margin-bottom: 3px;
+      }
+      .note > :last-child {
+        margin-bottom: 0;
+      }
+      .warn {
+        border-left-color: var(--db);
+        background: color-mix(in srgb, var(--db) 11%, transparent);
+      }
+      .good {
+        border-left-color: var(--ok);
+        background: color-mix(in srgb, var(--ok) 10%, transparent);
+      }
+      .steps {
+        list-style: none;
+        padding: 0;
+        counter-reset: s;
+      }
+      .steps > li {
+        counter-increment: s;
+        position: relative;
+        padding-left: 38px;
+        margin-bottom: 15px;
+      }
+      .steps > li::before {
+        content: counter(s);
+        position: absolute;
+        left: 0;
+        top: 1px;
+        width: 25px;
+        height: 25px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        font: 700 12px/25px var(--mono);
+        text-align: center;
+      }
+      .steps b {
+        font-weight: 650;
+      }
+      .kv {
+        font-size: 13.6px;
+        margin: 0 0 14px;
+      }
+      .kv div {
+        display: flex;
+        gap: 10px;
+        padding: 6px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .kv div:last-child {
+        border-bottom: none;
+      }
+      .kv dt {
+        flex: 0 0 200px;
+        font-family: var(--mono);
+        font-size: 12.2px;
+        color: var(--dim);
+        margin: 0;
+      }
+      .kv dd {
+        margin: 0;
+        flex: 1;
+      }
+      nav.toc {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 18px 22px;
+        box-shadow: var(--shadow);
+        margin: 0 0 8px;
+      }
+      nav.toc h4 {
+        margin: 0 0 10px;
+      }
+      .toc-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px 28px;
+      }
+      @media (max-width: 640px) {
+        .toc-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      .toc-grid a {
+        display: block;
+        padding: 4px 0;
+        font-size: 13.2px;
+        text-decoration: none;
+        color: var(--text);
+        border-bottom: 1px dashed transparent;
+      }
+      .toc-grid a:hover {
+        border-bottom-color: var(--border);
+        color: var(--accent);
+      }
+      .toc-grid a .n {
+        font: 700 11.5px/1 var(--mono);
+        color: var(--dim);
+        margin-right: 8px;
+      }
+      .cmp {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        margin: 0 0 16px;
+      }
+      @media (max-width: 720px) {
+        .cmp {
+          grid-template-columns: 1fr;
+        }
+      }
+      .cmp .col {
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 15px 17px;
+        background: var(--surface);
+        box-shadow: var(--shadow);
+      }
+      .cmp .col > :last-child {
+        margin-bottom: 0;
+      }
+      .cmp .lbl {
+        font: 800 10.5px/1 var(--mono);
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        margin-bottom: 9px;
+        display: inline-block;
+        padding: 4px 8px;
+        border-radius: 6px;
+      }
+      .cmp .old .lbl {
+        color: var(--dim);
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+      }
+      .cmp .new .lbl {
+        color: var(--ok);
+        background: color-mix(in srgb, var(--ok) 11%, transparent);
+        border: 1px solid color-mix(in srgb, var(--ok) 34%, transparent);
+      }
+      .chip {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 5px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 5px 8px;
+        font: 900 9.5px/1 var(--mono);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--dim);
+        background: var(--surface-2);
+      }
+      .chip b {
+        font-size: 14px;
+        font-weight: 900;
+      }
+      .c-ok {
+        color: var(--ok);
+        border-color: color-mix(in srgb, var(--ok) 34%, transparent);
+        background: color-mix(in srgb, var(--ok) 11%, transparent);
+      }
+      .c-warn {
+        color: var(--warn);
+        border-color: color-mix(in srgb, var(--warn) 32%, transparent);
+        background: color-mix(in srgb, var(--warn) 10%, transparent);
+      }
+      .c-bad {
+        color: var(--bad);
+        border-color: color-mix(in srgb, var(--bad) 34%, transparent);
+        background: color-mix(in srgb, var(--bad) 10%, transparent);
+      }
+      .c-info {
+        color: var(--info);
+        border-color: color-mix(in srgb, var(--info) 34%, transparent);
+        background: color-mix(in srgb, var(--info) 10%, transparent);
+      }
+      .sev {
+        display: inline-block;
+        min-width: 26px;
+        text-align: center;
+        font: 800 10.5px/1 var(--mono);
+        padding: 4px 6px;
+        border-radius: 5px;
+        border: 1px solid var(--border);
+        background: var(--surface-2);
+        color: var(--dim);
+      }
+      .sev.p0 {
+        color: var(--bad);
+        border-color: color-mix(in srgb, var(--bad) 40%, transparent);
+        background: color-mix(in srgb, var(--bad) 12%, transparent);
+      }
+      .sev.p1 {
+        color: var(--warn);
+        border-color: color-mix(in srgb, var(--warn) 38%, transparent);
+        background: color-mix(in srgb, var(--warn) 12%, transparent);
+      }
+      .sev.p3 {
+        color: var(--dim);
+      }
+      .sev.p2 {
+        color: var(--info);
+        border-color: color-mix(in srgb, var(--info) 36%, transparent);
+        background: color-mix(in srgb, var(--info) 10%, transparent);
+      }
+      .chips-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0 0 18px;
+      }
+      figure.dg {
+        margin: 6px 0 18px;
+        padding: 0;
+      }
+      figure.dg svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        overflow: visible;
+      }
+      figure.dg figcaption {
+        margin-top: 8px;
+        font: 500 11.5px/1.4 var(--mono);
+        color: var(--dim);
+        letter-spacing: 0.02em;
+      }
+      .dg .mask {
+        fill: var(--bg);
+      }
+      .dg .n-box {
+        fill: var(--surface);
+        stroke: var(--text);
+        stroke-width: 1;
+      }
+      .dg .n-store {
+        fill: var(--surface-2);
+        stroke: var(--dim);
+        stroke-width: 1;
+      }
+      .dg .n-ext {
+        fill: var(--cell);
+        stroke: var(--dim);
+        stroke-width: 1;
+      }
+      .dg .n-user {
+        fill: var(--surface-2);
+        stroke: var(--dim);
+        stroke-width: 1;
+      }
+      .dg .n-focal {
+        fill: var(--accent-soft);
+        stroke: var(--accent);
+        stroke-width: 1.4;
+      }
+      .dg .n-async {
+        fill: var(--cell);
+        stroke: var(--dim);
+        stroke-width: 1;
+        stroke-dasharray: 4 3;
+      }
+      .dg text {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial,
+          sans-serif;
+      }
+      .dg .name {
+        fill: var(--text);
+        font-size: 13px;
+        font-weight: 650;
+      }
+      .dg .sub,
+      .dg .tag,
+      .dg .axis-lbl,
+      .dg .arrlbl {
+        font-family: var(--mono);
+      }
+      .dg .sub {
+        fill: var(--dim);
+        font-size: 10.5px;
+        font-weight: 600;
+      }
+      .dg .tag {
+        fill: var(--dim);
+        font-size: 8px;
+        font-weight: 700;
+        letter-spacing: 0.09em;
+      }
+      .dg .arrlbl {
+        fill: var(--dim);
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+      }
+      .dg .axis-lbl {
+        fill: var(--dim);
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+      }
+      .dg .conn {
+        fill: none;
+        stroke: var(--dim);
+        stroke-width: 1.4;
+      }
+      .dg .conn-accent {
+        fill: none;
+        stroke: var(--accent);
+        stroke-width: 1.6;
+      }
+      .dg .conn-dash {
+        fill: none;
+        stroke: var(--accent);
+        stroke-width: 1.4;
+        stroke-dasharray: 5 4;
+      }
+      .dg .conn-mdash {
+        fill: none;
+        stroke: var(--dim);
+        stroke-width: 1.2;
+        stroke-dasharray: 5 4;
+      }
+      .dg .lifeline {
+        stroke: var(--dim);
+        stroke-width: 1;
+        stroke-dasharray: 3 4;
+        opacity: 0.7;
+      }
+      .dg .lg-line {
+        stroke: var(--border);
+        stroke-width: 0.8;
+      }
+      .dg .lg-txt {
+        font-family: var(--mono);
+        font-size: 8.5px;
+        letter-spacing: 0.1em;
+        fill: var(--dim);
+      }
+      .dg .mk {
+        fill: var(--dim);
+      }
+      .dg .mk-accent {
+        fill: var(--accent);
+      }
+      footer.doc {
+        margin-top: 56px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border);
+        color: var(--dim);
+        font-size: 12.6px;
+        max-width: 82ch;
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="doc">
+        <span class="eyebrow">Audit hệ thống · ORCAS</span>
+        <h1>TikTok Scraper API — audit kiến trúc và khả năng tự phục hồi</h1>
+        <p class="lede">
+          Rà soát toàn bộ service scraper: kiến trúc, vòng đời một lần cào, các
+          cơ chế fail-closed đang có, và câu hỏi trọng tâm — hệ thống có tự đứng
+          dậy sau khi down không. Câu trả lời ban đầu là không, ở đúng chế độ
+          hỏng dễ xảy ra nhất. Tài liệu này ghi lại 14 phát hiện và cơ chế tự
+          phục hồi đã được dựng để bịt các lỗ đó.
+        </p>
+        <div class="meta">
+          <span>6.361 dòng JS</span>
+          <span>17 endpoint HTTP</span>
+          <span>100 test · pass</span>
+          <span>14 phát hiện</span>
+          <span>14 đã xử lý</span>
+        </div>
+      </header>
+
+      <nav class="toc">
+        <h4>Mục lục</h4>
+        <div class="toc-grid">
+          <a href="#s1"><span class="n">1</span>Hệ thống này là gì</a>
+          <a href="#s2"><span class="n">2</span>Vòng đời một lần cào</a>
+          <a href="#s3"><span class="n">3</span>Cái đã tự lành: proxy circuit</a>
+          <a href="#s4"><span class="n">4</span>Cái khoá cứng: CAPTCHA</a>
+          <a href="#s5"><span class="n">5</span>Có tự up lại không?</a>
+          <a href="#s6"><span class="n">6</span>Bảng 14 phát hiện</a>
+          <a href="#s7"><span class="n">7</span>Cơ chế đã dựng</a>
+          <a href="#s8"><span class="n">8</span>Rủi ro còn lại</a>
+        </div>
+      </nav>
+
+      <h2 class="nolead" id="s1">1 · Hệ thống này là gì</h2>
+      <p>
+        Một service Node/Express đơn tiến trình, giữ <b>một</b> instance Chromium
+        chạy suốt qua Puppeteer + stealth plugin, đi ra Internet qua một HTTP
+        proxy có xác thực, mang theo cookie phiên TikTok. ORCAS Backend gọi vào
+        bằng <code>X-API-Key</code>; một scheduler tuỳ chọn bên trong service đọc
+        danh sách kênh <code>active</code> từ Postgres của ORCAS rồi tự gọi ngược
+        vào <code>/api/channel</code> của chính mình qua localhost.
+      </p>
+      <p>
+        Toàn bộ trạng thái bền — cookie được làm mới sau khi giải CAPTCHA, lịch
+        sử snapshot view/like theo từng video, cache video tải bằng yt-dlp — nằm
+        trên đĩa cục bộ cạnh file cookie, không nằm trong database.
+      </p>
+
+      <figure class="dg">
+        <svg viewBox="0 0 760 320" role="img" aria-labelledby="a1-title a1-desc">
+          <title id="a1-title">Kiến trúc TikTok Scraper API</title>
+          <desc id="a1-desc">
+            ORCAS Backend gọi vào Express API, API điều khiển một instance
+            Chromium duy nhất để lấy dữ liệu TikTok qua proxy; một scheduler đọc
+            danh sách kênh từ Postgres rồi tự gọi lại API, và cả API lẫn Chromium
+            đều ghi trạng thái xuống đĩa cục bộ.
+          </desc>
+          <defs>
+            <marker id="a1-arrow" markerWidth="9" markerHeight="7" refX="7.5" refY="3" orient="auto">
+              <polygon points="0 0, 9 3, 0 6" class="mk" />
+            </marker>
+            <marker id="a1-arrow-a" markerWidth="9" markerHeight="7" refX="7.5" refY="3" orient="auto">
+              <polygon points="0 0, 9 3, 0 6" class="mk-accent" />
+            </marker>
+          </defs>
+
+          <!-- connectors -->
+          <line class="conn" x1="156" y1="92" x2="236" y2="92" marker-end="url(#a1-arrow)" />
+          <line class="conn-accent" x1="392" y1="92" x2="452" y2="92" marker-end="url(#a1-arrow-a)" />
+          <line class="conn" x1="592" y1="92" x2="644" y2="92" marker-end="url(#a1-arrow)" />
+          <line class="conn" x1="156" y1="204" x2="236" y2="204" marker-end="url(#a1-arrow)" />
+          <line class="conn" x1="314" y1="168" x2="314" y2="120" marker-end="url(#a1-arrow)" />
+          <path class="conn" d="M340 120 L340 140 A8 8 0 0 1 348 148 L492 148 A8 8 0 0 0 500 156 L500 176" marker-end="url(#a1-arrow)" />
+          <line class="conn-mdash" x1="522" y1="120" x2="522" y2="176" marker-end="url(#a1-arrow)" />
+
+          <!-- arrow labels -->
+          <rect class="mask" x="168" y="74" width="56" height="12" />
+          <text class="arrlbl" x="196" y="83" text-anchor="middle">API-KEY</text>
+          <rect class="mask" x="404" y="74" width="36" height="12" />
+          <text class="arrlbl" x="422" y="83" text-anchor="middle">TAB</text>
+          <rect class="mask" x="598" y="74" width="40" height="12" />
+          <text class="arrlbl" x="618" y="83" text-anchor="middle">PROXY</text>
+          <rect class="mask" x="172" y="186" width="48" height="12" />
+          <text class="arrlbl" x="196" y="195" text-anchor="middle">ACTIVE</text>
+          <rect class="mask" x="242" y="138" width="64" height="12" />
+          <text class="arrlbl" x="274" y="147" text-anchor="middle">SELF-CALL</text>
+          <rect class="mask" x="396" y="130" width="48" height="12" />
+          <text class="arrlbl" x="420" y="139" text-anchor="middle">HISTORY</text>
+          <rect class="mask" x="530" y="140" width="52" height="12" />
+          <text class="arrlbl" x="556" y="149" text-anchor="middle">COOKIE</text>
+
+          <!-- nodes -->
+          <rect class="mask" x="24" y="64" width="132" height="56" rx="8" />
+          <rect class="n-user" x="24" y="64" width="132" height="56" rx="8" />
+          <text class="name" x="90" y="90" text-anchor="middle">ORCAS Backend</text>
+          <text class="sub" x="90" y="106" text-anchor="middle">gọi qua HTTP</text>
+
+          <rect class="mask" x="236" y="64" width="156" height="56" rx="8" />
+          <rect class="n-box" x="236" y="64" width="156" height="56" rx="8" />
+          <text class="name" x="314" y="90" text-anchor="middle">Express API</text>
+          <text class="sub" x="314" y="106" text-anchor="middle">17 route · api key</text>
+
+          <rect class="mask" x="452" y="64" width="140" height="56" rx="8" />
+          <rect class="n-focal" x="452" y="64" width="140" height="56" rx="8" />
+          <text class="name" x="522" y="90" text-anchor="middle">Chromium</text>
+          <text class="sub" x="522" y="106" text-anchor="middle">1 instance</text>
+
+          <rect class="mask" x="644" y="64" width="92" height="56" rx="8" />
+          <rect class="n-ext" x="644" y="64" width="92" height="56" rx="8" />
+          <text class="name" x="690" y="90" text-anchor="middle">TikTok</text>
+          <text class="sub" x="690" y="106" text-anchor="middle">web</text>
+
+          <rect class="mask" x="24" y="176" width="132" height="56" rx="8" />
+          <rect class="n-store" x="24" y="176" width="132" height="56" rx="8" />
+          <text class="name" x="90" y="202" text-anchor="middle">Postgres</text>
+          <text class="sub" x="90" y="218" text-anchor="middle" style="font-size: 8.5px">trending_channels</text>
+
+          <rect class="mask" x="236" y="176" width="156" height="56" rx="8" />
+          <rect class="n-async" x="236" y="176" width="156" height="56" rx="8" />
+          <text class="name" x="314" y="202" text-anchor="middle">Channel Scheduler</text>
+          <text class="sub" x="314" y="218" text-anchor="middle">mỗi 15 phút</text>
+
+          <rect class="mask" x="452" y="176" width="284" height="56" rx="8" />
+          <rect class="n-store" x="452" y="176" width="284" height="56" rx="8" />
+          <text class="name" x="594" y="202" text-anchor="middle">State trên đĩa cục bộ</text>
+          <text class="sub" x="594" y="218" text-anchor="middle">cookies · channel-history · video-cache</text>
+
+          <!-- legend -->
+          <line class="lg-line" x1="24" y1="272" x2="736" y2="272" />
+          <text class="lg-txt" x="24" y="292">LEGEND</text>
+          <rect class="n-focal" x="96" y="282" width="12" height="12" rx="3" />
+          <text class="lg-txt" x="116" y="292">ĐIỂM CHẾT ĐƠN</text>
+          <rect class="n-store" x="252" y="282" width="12" height="12" rx="3" />
+          <text class="lg-txt" x="272" y="292">LƯU TRỮ</text>
+          <rect class="n-ext" x="408" y="282" width="12" height="12" rx="3" />
+          <text class="lg-txt" x="428" y="292">BÊN NGOÀI</text>
+          <rect class="n-async" x="564" y="282" width="12" height="12" rx="3" />
+          <text class="lg-txt" x="584" y="292">CHẠY NỀN ĐỊNH KỲ</text>
+        </svg>
+        <figcaption>
+          Hình 1 · Chromium là điểm chết đơn: mọi route scrape đều đi qua đúng
+          một instance.
+        </figcaption>
+      </figure>
+
+      <h2 id="s2">2 · Vòng đời một lần cào</h2>
+      <p>
+        Mỗi request <code>/api/channel</code> đi qua một chuỗi guard cố định
+        trước khi chạm tới Chromium: xác thực API key, kiểm tra cờ CAPTCHA, kiểm
+        tra proxy đã cấu hình chưa, rồi xin một lượt từ proxy circuit. Dữ liệu
+        video không lấy từ DOM mà bắt từ response
+        <code>/api/post/item_list/</code> mà trang tự gọi.
+      </p>
+
+      <figure class="dg">
+        <svg viewBox="0 0 760 496" role="img" aria-labelledby="a2-title a2-desc">
+          <title id="a2-title">Trình tự một lần cào kênh</title>
+          <desc id="a2-desc">
+            ORCAS gọi API, API xác thực rồi yêu cầu supervisor cấp trình duyệt và
+            launch lại nếu mất kết nối, mở một tab để Chromium tải trang TikTok
+            qua proxy, parse danh sách video từ JSON, lưu snapshot rồi trả về kèm
+            delta tăng trưởng.
+          </desc>
+          <defs>
+            <marker id="a2-arrow" markerWidth="9" markerHeight="7" refX="7.5" refY="3" orient="auto">
+              <polygon points="0 0, 9 3, 0 6" class="mk" />
+            </marker>
+            <marker id="a2-arrow-a" markerWidth="9" markerHeight="7" refX="7.5" refY="3" orient="auto">
+              <polygon points="0 0, 9 3, 0 6" class="mk-accent" />
+            </marker>
+          </defs>
+
+          <!-- lifelines -->
+          <line class="lifeline" x1="84" y1="68" x2="84" y2="436" />
+          <line class="lifeline" x1="236" y1="68" x2="236" y2="436" />
+          <line class="lifeline" x1="388" y1="68" x2="388" y2="436" />
+          <line class="lifeline" x1="540" y1="68" x2="540" y2="436" />
+          <line class="lifeline" x1="692" y1="68" x2="692" y2="436" />
+
+          <!-- messages -->
+          <line class="conn" x1="84" y1="100" x2="236" y2="100" marker-end="url(#a2-arrow)" />
+          <path class="conn" d="M236 128 L258 128 A8 8 0 0 0 266 136 L266 138 A8 8 0 0 0 258 146 L236 146" marker-end="url(#a2-arrow)" />
+          <line class="conn" x1="236" y1="176" x2="388" y2="176" marker-end="url(#a2-arrow)" />
+          <line class="conn-mdash" x1="388" y1="204" x2="540" y2="204" marker-end="url(#a2-arrow)" />
+          <line class="conn-mdash" x1="388" y1="232" x2="236" y2="232" marker-end="url(#a2-arrow)" />
+          <line class="conn" x1="236" y1="264" x2="540" y2="264" marker-end="url(#a2-arrow)" />
+          <line class="conn" x1="540" y1="296" x2="692" y2="296" marker-end="url(#a2-arrow)" />
+          <line class="conn-mdash" x1="692" y1="324" x2="540" y2="324" marker-end="url(#a2-arrow)" />
+          <line class="conn-mdash" x1="540" y1="352" x2="236" y2="352" marker-end="url(#a2-arrow)" />
+          <path class="conn" d="M236 372 L258 372 A8 8 0 0 0 266 380 L266 382 A8 8 0 0 0 258 390 L236 390" marker-end="url(#a2-arrow)" />
+          <line class="conn-accent" x1="236" y1="420" x2="84" y2="420" marker-end="url(#a2-arrow-a)" />
+
+          <!-- message labels -->
+          <rect class="mask" x="112" y="80" width="96" height="12" />
+          <text class="arrlbl" x="160" y="89" text-anchor="middle">GET /api/channel</text>
+          <rect class="mask" x="276" y="130" width="96" height="12" />
+          <text class="arrlbl" x="278" y="139">xác thực · guard</text>
+          <rect class="mask" x="264" y="156" width="96" height="12" />
+          <text class="arrlbl" x="312" y="165" text-anchor="middle">ensureBrowser()</text>
+          <rect class="mask" x="412" y="184" width="104" height="12" />
+          <text class="arrlbl" x="464" y="193" text-anchor="middle">launch nếu đứt</text>
+          <rect class="mask" x="264" y="212" width="96" height="12" />
+          <text class="arrlbl" x="312" y="221" text-anchor="middle">browser sẵn sàng</text>
+          <rect class="mask" x="340" y="244" width="96" height="12" />
+          <text class="arrlbl" x="388" y="253" text-anchor="middle">newPage() · slot</text>
+          <rect class="mask" x="560" y="276" width="112" height="12" />
+          <text class="arrlbl" x="616" y="285" text-anchor="middle">GET /@user qua proxy</text>
+          <rect class="mask" x="568" y="304" width="96" height="12" />
+          <text class="arrlbl" x="616" y="313" text-anchor="middle">item_list JSON</text>
+          <rect class="mask" x="340" y="332" width="96" height="12" />
+          <text class="arrlbl" x="388" y="341" text-anchor="middle">videos đã parse</text>
+          <rect class="mask" x="276" y="374" width="112" height="12" />
+          <text class="arrlbl" x="278" y="383">snapshot · delta</text>
+          <rect class="mask" x="104" y="400" width="112" height="12" />
+          <text class="arrlbl" x="160" y="409" text-anchor="middle">200 · videos + delta</text>
+
+          <!-- actors -->
+          <rect class="mask" x="22" y="24" width="124" height="44" rx="8" />
+          <rect class="n-user" x="22" y="24" width="124" height="44" rx="8" />
+          <text class="name" x="84" y="44" text-anchor="middle">ORCAS</text>
+          <text class="sub" x="84" y="58" text-anchor="middle">caller</text>
+
+          <rect class="mask" x="174" y="24" width="124" height="44" rx="8" />
+          <rect class="n-box" x="174" y="24" width="124" height="44" rx="8" />
+          <text class="name" x="236" y="44" text-anchor="middle">Express API</text>
+          <text class="sub" x="236" y="58" text-anchor="middle">route + guard</text>
+
+          <rect class="mask" x="326" y="24" width="124" height="44" rx="8" />
+          <rect class="n-focal" x="326" y="24" width="124" height="44" rx="8" />
+          <text class="name" x="388" y="44" text-anchor="middle">Supervisor</text>
+          <text class="sub" x="388" y="58" text-anchor="middle">browser + slot</text>
+
+          <rect class="mask" x="478" y="24" width="124" height="44" rx="8" />
+          <rect class="n-box" x="478" y="24" width="124" height="44" rx="8" />
+          <text class="name" x="540" y="44" text-anchor="middle">Chromium</text>
+          <text class="sub" x="540" y="58" text-anchor="middle">tab</text>
+
+          <rect class="mask" x="630" y="24" width="124" height="44" rx="8" />
+          <rect class="n-ext" x="630" y="24" width="124" height="44" rx="8" />
+          <text class="name" x="692" y="44" text-anchor="middle">TikTok</text>
+          <text class="sub" x="692" y="58" text-anchor="middle">qua proxy</text>
+
+          <!-- legend -->
+          <line class="lg-line" x1="24" y1="452" x2="736" y2="452" />
+          <text class="lg-txt" x="24" y="472">LEGEND</text>
+          <line class="conn" x1="96" y1="468" x2="128" y2="468" />
+          <text class="lg-txt" x="136" y="472">GỌI ĐI</text>
+          <line class="conn-mdash" x1="252" y1="468" x2="284" y2="468" />
+          <text class="lg-txt" x="292" y="472">TRẢ VỀ</text>
+          <line class="conn-accent" x1="408" y1="468" x2="440" y2="468" />
+          <text class="lg-txt" x="448" y="472">PHẢN HỒI CHÍNH</text>
+        </svg>
+        <figcaption>
+          Hình 2 · Supervisor nằm chắn giữa route và Chromium; đó là chỗ việc
+          phục hồi xảy ra.
+        </figcaption>
+      </figure>
+
+      <h2 id="s3">3 · Cái đã tự lành: proxy auth circuit</h2>
+      <p>
+        Trước khi nói tới cái hỏng, cần ghi nhận cái đúng.
+        <code>proxy-circuit.js</code> là một circuit breaker viết chuẩn: khi
+        proxy trả 407, mạch mở và mọi request TikTok fail closed ngay lập tức
+        thay vì tiếp tục đốt quota. Hết cooldown, mạch cho đúng
+        <b>một</b> request đi qua làm probe; probe thành công thì đóng mạch,
+        thất bại thì nạp lại cooldown chứ không quay vòng thử liên tục.
+      </p>
+
+      <figure class="dg">
+        <svg viewBox="0 0 760 332" role="img" aria-labelledby="a3-title a3-desc">
+          <title id="a3-title">Vòng đời proxy auth circuit</title>
+          <desc id="a3-desc">
+            Mạch đóng khi proxy khoẻ, mở khi gặp lỗi xác thực 407, chuyển sang
+            sẵn sàng thử lại sau cooldown, cho một request probe đi qua, rồi đóng
+            lại nếu probe thành công hoặc quay về mở nếu thất bại.
+          </desc>
+          <defs>
+            <marker id="a3-arrow" markerWidth="9" markerHeight="7" refX="7.5" refY="3" orient="auto">
+              <polygon points="0 0, 9 3, 0 6" class="mk" />
+            </marker>
+            <marker id="a3-arrow-a" markerWidth="9" markerHeight="7" refX="7.5" refY="3" orient="auto">
+              <polygon points="0 0, 9 3, 0 6" class="mk-accent" />
+            </marker>
+          </defs>
+
+          <!-- connectors -->
+          <line class="conn" x1="40" y1="100" x2="64" y2="100" marker-end="url(#a3-arrow)" />
+          <line class="conn" x1="196" y1="100" x2="296" y2="100" marker-end="url(#a3-arrow)" />
+          <line class="conn" x1="428" y1="100" x2="528" y2="100" marker-end="url(#a3-arrow)" />
+          <path class="conn" d="M608 128 L608 216 A8 8 0 0 0 600 224 L428 224" marker-end="url(#a3-arrow)" />
+          <path class="conn-accent" d="M296 224 L138 224 A8 8 0 0 0 130 216 L130 128" marker-end="url(#a3-arrow-a)" />
+          <line class="conn" x1="362" y1="196" x2="362" y2="128" marker-end="url(#a3-arrow)" />
+
+          <!-- arrow labels -->
+          <rect class="mask" x="214" y="80" width="64" height="12" />
+          <text class="arrlbl" x="246" y="89" text-anchor="middle">407 · FAIL</text>
+          <rect class="mask" x="440" y="80" width="76" height="12" />
+          <text class="arrlbl" x="478" y="89" text-anchor="middle">hết cooldown</text>
+          <rect class="mask" x="478" y="204" width="80" height="12" />
+          <text class="arrlbl" x="518" y="213" text-anchor="middle">probe 1 lần</text>
+          <rect class="mask" x="187" y="204" width="52" height="12" />
+          <text class="arrlbl" x="213" y="213" text-anchor="middle">probe OK</text>
+          <rect class="mask" x="370" y="156" width="60" height="12" />
+          <text class="arrlbl" x="372" y="165">probe fail</text>
+
+          <!-- start marker -->
+          <circle class="mk" cx="32" cy="100" r="6" />
+
+          <!-- nodes -->
+          <rect class="mask" x="64" y="72" width="132" height="56" rx="8" />
+          <rect class="n-box" x="64" y="72" width="132" height="56" rx="8" />
+          <text class="name" x="130" y="98" text-anchor="middle">closed</text>
+          <text class="sub" x="130" y="114" text-anchor="middle">cho đi bình thường</text>
+
+          <rect class="mask" x="296" y="72" width="132" height="56" rx="8" />
+          <rect class="n-box" x="296" y="72" width="132" height="56" rx="8" />
+          <text class="name" x="362" y="98" text-anchor="middle">open</text>
+          <text class="sub" x="362" y="114" text-anchor="middle">chặn · 503</text>
+
+          <rect class="mask" x="528" y="72" width="160" height="56" rx="8" />
+          <rect class="n-box" x="528" y="72" width="160" height="56" rx="8" />
+          <text class="name" x="608" y="98" text-anchor="middle">recovery_ready</text>
+          <text class="sub" x="608" y="114" text-anchor="middle">chờ probe</text>
+
+          <rect class="mask" x="296" y="196" width="132" height="56" rx="8" />
+          <rect class="n-focal" x="296" y="196" width="132" height="56" rx="8" />
+          <text class="name" x="362" y="222" text-anchor="middle">half_open</text>
+          <text class="sub" x="362" y="238" text-anchor="middle">1 probe đang bay</text>
+
+          <!-- legend -->
+          <line class="lg-line" x1="24" y1="284" x2="736" y2="284" />
+          <text class="lg-txt" x="24" y="304">LEGEND</text>
+          <line class="conn-accent" x1="96" y1="300" x2="128" y2="300" />
+          <text class="lg-txt" x="136" y="304">ĐƯỜNG TỰ LÀNH</text>
+          <rect class="n-focal" x="300" y="294" width="12" height="12" rx="3" />
+          <text class="lg-txt" x="320" y="304">TRẠNG THÁI THỬ LẠI</text>
+        </svg>
+        <figcaption>
+          Hình 3 · Mạch này tự phục hồi đúng chuẩn. Nó là chuẩn mực để so sánh
+          phần còn lại của hệ thống.
+        </figcaption>
+      </figure>
+
+      <h2 id="s4">4 · Cái khoá cứng: vòng đời CAPTCHA</h2>
+      <p>
+        Scraper không tự giải CAPTCHA. Khi TikTok chặn, nó giữ nguyên trang
+        Puppeteer đang dùng proxy và cookie hiện tại, bật cờ
+        <code>captchaDetected</code>, rồi chờ admin ORCAS thao tác qua
+        <code>/api/captcha/*</code>. Cờ này chặn
+        <code>/api/channel</code>, <code>/api/video</code>,
+        <code>/api/shop</code>, việc tải video và cả scheduler — đúng thiết kế.
+      </p>
+      <p>
+        Vấn đề nằm ở nhánh trạng thái thứ tư. Nếu trang được giữ bị đóng hoặc
+        Chromium crash, session rơi vào <code>error</code>, và
+        <b>không endpoint nào xoá được nó</b>:
+        <code>refreshCaptchaSession()</code> return ngay ở dòng đầu vì status
+        khác <code>required</code>; <code>/api/captcha/complete</code> thấy
+        <code>solved = false</code> nên trả 409 và không bao giờ chạy tới
+        <code>clearCaptchaSession()</code>; <code>/api/captcha/reload</code> trả
+        409 <code>CAPTCHA_NOT_ACTIVE</code>. Cờ kẹt <code>true</code> vĩnh viễn.
+      </p>
+
+      <figure class="dg">
+        <svg viewBox="0 0 760 352" role="img" aria-labelledby="a4-title a4-desc">
+          <title id="a4-title">Vòng đời CAPTCHA session và lối thoát mới</title>
+          <desc id="a4-desc">
+            Session đi từ nhàn rỗi sang đang chờ giải rồi sang đã giải và quay về
+            nhàn rỗi; nhánh lỗi khi trang giữ bị chết trước đây không có đường ra
+            và khoá cứng toàn service, nay được nối lại về nhàn rỗi bằng lệnh
+            giải phóng hold.
+          </desc>
+          <defs>
+            <marker id="a4-arrow" markerWidth="9" markerHeight="7" refX="7.5" refY="3" orient="auto">
+              <polygon points="0 0, 9 3, 0 6" class="mk" />
+            </marker>
+            <marker id="a4-arrow-a" markerWidth="9" markerHeight="7" refX="7.5" refY="3" orient="auto">
+              <polygon points="0 0, 9 3, 0 6" class="mk-accent" />
+            </marker>
+          </defs>
+
+          <!-- connectors -->
+          <line class="conn" x1="40" y1="100" x2="72" y2="100" marker-end="url(#a4-arrow)" />
+          <line class="conn" x1="204" y1="100" x2="300" y2="100" marker-end="url(#a4-arrow)" />
+          <line class="conn" x1="448" y1="100" x2="544" y2="100" marker-end="url(#a4-arrow)" />
+          <path class="conn" d="M610 72 L610 48 A8 8 0 0 1 602 40 L146 40 A8 8 0 0 1 138 48 L138 72" marker-end="url(#a4-arrow)" />
+          <line class="conn" x1="374" y1="128" x2="374" y2="216" marker-end="url(#a4-arrow)" />
+          <path class="conn" d="M448 230 L482 230 A8 8 0 0 0 490 238 L490 250 A8 8 0 0 0 482 258 L448 258" style="stroke-dasharray: 5 4" marker-end="url(#a4-arrow)" />
+          <path class="conn-accent" d="M300 244 L146 244 A8 8 0 0 0 138 236 L138 128" marker-end="url(#a4-arrow-a)" />
+
+          <!-- arrow labels -->
+          <rect class="mask" x="226" y="80" width="52" height="12" />
+          <text class="arrlbl" x="252" y="89" text-anchor="middle">CHẶN</text>
+          <rect class="mask" x="464" y="80" width="64" height="12" />
+          <text class="arrlbl" x="496" y="89" text-anchor="middle">người giải</text>
+          <rect class="mask" x="320" y="20" width="108" height="12" />
+          <text class="arrlbl" x="374" y="29" text-anchor="middle">complete · clear</text>
+          <rect class="mask" x="382" y="166" width="72" height="12" />
+          <text class="arrlbl" x="384" y="175">trang chết</text>
+          <rect class="mask" x="498" y="238" width="104" height="12" />
+          <text class="arrlbl" x="500" y="247">trước: kẹt cứng</text>
+          <rect class="mask" x="157" y="224" width="124" height="12" />
+          <text class="arrlbl" x="219" y="233" text-anchor="middle">giải phóng hold</text>
+
+          <!-- start marker -->
+          <circle class="mk" cx="32" cy="100" r="6" />
+
+          <!-- nodes -->
+          <rect class="mask" x="72" y="72" width="132" height="56" rx="8" />
+          <rect class="n-box" x="72" y="72" width="132" height="56" rx="8" />
+          <text class="name" x="138" y="98" text-anchor="middle">idle</text>
+          <text class="sub" x="138" y="114" text-anchor="middle">cào bình thường</text>
+
+          <rect class="mask" x="300" y="72" width="148" height="56" rx="8" />
+          <rect class="n-box" x="300" y="72" width="148" height="56" rx="8" />
+          <text class="name" x="374" y="98" text-anchor="middle">required</text>
+          <text class="sub" x="374" y="114" text-anchor="middle">giữ trang · chờ người</text>
+
+          <rect class="mask" x="544" y="72" width="132" height="56" rx="8" />
+          <rect class="n-box" x="544" y="72" width="132" height="56" rx="8" />
+          <text class="name" x="610" y="98" text-anchor="middle">solved</text>
+          <text class="sub" x="610" y="114" text-anchor="middle">cookie đã ghi</text>
+
+          <rect class="mask" x="300" y="216" width="148" height="56" rx="8" />
+          <rect class="n-focal" x="300" y="216" width="148" height="56" rx="8" />
+          <text class="name" x="374" y="242" text-anchor="middle">error</text>
+          <text class="sub" x="374" y="258" text-anchor="middle">CAPTCHA_PAGE_CLOSED</text>
+
+          <!-- legend -->
+          <line class="lg-line" x1="24" y1="304" x2="736" y2="304" />
+          <text class="lg-txt" x="24" y="324">LEGEND</text>
+          <line class="conn-accent" x1="96" y1="320" x2="128" y2="320" />
+          <text class="lg-txt" x="136" y="324">LỐI THOÁT MỚI THÊM</text>
+          <rect class="n-focal" x="332" y="314" width="12" height="12" rx="3" />
+          <text class="lg-txt" x="352" y="324">TRẠNG THÁI BẪY</text>
+        </svg>
+        <figcaption>
+          Hình 4 · Nét đứt là hành vi cũ: <code>error</code> không có cạnh ra.
+          Nét xanh là cạnh đã được nối thêm.
+        </figcaption>
+      </figure>
+
+      <div class="note warn">
+        <strong>Kịch bản gộp</strong>
+        Chromium OOM là chế độ hỏng dễ xảy ra nhất. Nó kéo theo trang CAPTCHA
+        đang giữ chết theo. Kết quả trước khi sửa: vừa stale browser vừa CAPTCHA
+        deadlock, mà <code>/healthz</code> vẫn trả 200.
+      </div>
+
+      <h2 id="s5">5 · Hệ thống có tự up lại sau khi down không?</h2>
+      <p>
+        Không — và điều tệ hơn con số đó là ở chế độ hỏng dễ xảy ra nhất, health
+        check vẫn báo xanh nên không có supervisor nào biết mà restart.
+      </p>
+
+      <div class="chips-row">
+        <span class="chip c-bad"><b>0</b> listener disconnected</span>
+        <span class="chip c-bad"><b>0</b> process handler</span>
+        <span class="chip c-bad"><b>0</b> file cấu hình restart</span>
+        <span class="chip c-warn"><b>1</b> lần gán globalBrowser</span>
+      </div>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tầng hỏng</th>
+              <th>Trước audit</th>
+              <th>Bằng chứng</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Node process thoát</td>
+              <td>
+                Tuỳ PaaS. <b>Không có gì trong repo</b> quy định restart.
+              </td>
+              <td>
+                Không có compose / render.yaml / Procfile / systemd; Dockerfile
+                không có <code>HEALTHCHECK</code>
+              </td>
+            </tr>
+            <tr>
+              <td><b>Chromium chết, Node sống</b></td>
+              <td>
+                <b>Không bao giờ tự phục hồi.</b> Handle cũ vẫn truthy nên
+                <code>/healthz</code> trả 200 xuyên suốt sự cố; mọi route scrape
+                trả 500; scheduler cứ chạy và cứ fail.
+              </td>
+              <td>
+                <code>globalBrowser</code> gán đúng một lần; không có
+                <code>browser.on('disconnected')</code>; healthz kiểm tra
+                <code>Boolean(globalBrowser)</code>
+              </td>
+            </tr>
+            <tr>
+              <td>Browser fail lúc boot</td>
+              <td>
+                Lỗi bị nuốt, không retry. 503 báo <code>"starting"</code> vĩnh
+                viễn — một thông báo sai sự thật.
+              </td>
+              <td>
+                <code>initBrowser()</code> bắt exception rồi chỉ
+                <code>console.error</code>
+              </td>
+            </tr>
+            <tr>
+              <td>CAPTCHA rơi vào <code>error</code></td>
+              <td>
+                Khoá cứng, không có đường thoát qua API. Chỉ restart process mới
+                gỡ được.
+              </td>
+              <td>
+                <code>refreshCaptchaSession()</code> return sớm;
+                <code>complete</code> và <code>reload</code> đều 409
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Cơ chế đẩy hệ thống tới chỗ đó là chỗ không giới hạn tab: mỗi request gọi
+        <code>newPage()</code> vô điều kiện, và <code>mode=backfill</code> giữ
+        một tab qua tối đa 200 vòng scroll, mỗi vòng nghỉ ngẫu nhiên 0,9–1,3
+        giây — tức khoảng 4 phút cho một tab. Trên instance 512 MB–1 GB mà README
+        khuyến nghị, đó là công thức OOM.
+      </p>
+
+      <figure class="dg">
+        <svg viewBox="0 0 760 616" role="img" aria-labelledby="a5-title a5-desc">
+          <title id="a5-title">Đường phục hồi theo từng tầng hỏng</title>
+          <desc id="a5-desc">
+            Cây quyết định phân loại sự cố theo bốn tầng: process chết thì
+            container restart, Chromium đứt hoặc trang CAPTCHA chết thì service
+            tự phục hồi ngay trong tiến trình, còn CAPTCHA chưa ai giải thì phải
+            chờ người hoặc gọi lệnh bỏ hold.
+          </desc>
+          <defs>
+            <marker id="a5-arrow" markerWidth="9" markerHeight="7" refX="7.5" refY="3" orient="auto">
+              <polygon points="0 0, 9 3, 0 6" class="mk" />
+            </marker>
+            <marker id="a5-arrow-a" markerWidth="9" markerHeight="7" refX="7.5" refY="3" orient="auto">
+              <polygon points="0 0, 9 3, 0 6" class="mk-accent" />
+            </marker>
+          </defs>
+
+          <!-- connectors -->
+          <line class="conn" x1="248" y1="68" x2="248" y2="88" marker-end="url(#a5-arrow)" />
+          <line class="conn" x1="248" y1="160" x2="248" y2="188" marker-end="url(#a5-arrow)" />
+          <line class="conn" x1="248" y1="260" x2="248" y2="288" marker-end="url(#a5-arrow)" />
+          <line class="conn" x1="248" y1="360" x2="248" y2="388" marker-end="url(#a5-arrow)" />
+          <line class="conn" x1="248" y1="460" x2="248" y2="494" marker-end="url(#a5-arrow)" />
+          <line class="conn" x1="336" y1="124" x2="508" y2="124" marker-end="url(#a5-arrow)" />
+          <path class="conn-accent" d="M336 224 L408 224 A8 8 0 0 0 416 232 L416 260 A8 8 0 0 1 424 268 L496 268" marker-end="url(#a5-arrow-a)" />
+          <path class="conn" d="M336 324 L408 324 A8 8 0 0 1 416 316 L416 300 A8 8 0 0 0 424 292 L496 292" marker-end="url(#a5-arrow)" />
+          <path class="conn" d="M336 424 L568 424 A8 8 0 0 1 576 416 L576 304" marker-end="url(#a5-arrow)" />
+
+          <!-- arrow labels -->
+          <rect class="mask" x="176" y="168" width="56" height="12" />
+          <text class="arrlbl" x="204" y="177" text-anchor="middle">KHÔNG</text>
+          <rect class="mask" x="176" y="268" width="56" height="12" />
+          <text class="arrlbl" x="204" y="277" text-anchor="middle">KHÔNG</text>
+          <rect class="mask" x="176" y="368" width="56" height="12" />
+          <text class="arrlbl" x="204" y="377" text-anchor="middle">KHÔNG</text>
+          <rect class="mask" x="176" y="470" width="56" height="12" />
+          <text class="arrlbl" x="204" y="479" text-anchor="middle">KHÔNG</text>
+          <rect class="mask" x="404" y="104" width="36" height="12" />
+          <text class="arrlbl" x="422" y="113" text-anchor="middle">CÓ</text>
+          <rect class="mask" x="358" y="204" width="36" height="12" />
+          <text class="arrlbl" x="376" y="213" text-anchor="middle">CÓ</text>
+          <rect class="mask" x="358" y="304" width="36" height="12" />
+          <text class="arrlbl" x="376" y="313" text-anchor="middle">CÓ</text>
+          <rect class="mask" x="438" y="404" width="36" height="12" />
+          <text class="arrlbl" x="456" y="413" text-anchor="middle">CÓ</text>
+
+          <!-- nodes: start -->
+          <rect class="mask" x="148" y="28" width="200" height="40" rx="20" />
+          <rect class="n-user" x="148" y="28" width="200" height="40" rx="20" />
+          <text class="name" x="248" y="53" text-anchor="middle">Service ngừng phục vụ</text>
+
+          <!-- diamonds -->
+          <polygon class="mask" points="248,88 336,124 248,160 160,124" />
+          <polygon class="n-box" points="248,88 336,124 248,160 160,124" />
+          <text class="name" x="248" y="128" text-anchor="middle">Node đã chết?</text>
+
+          <polygon class="mask" points="248,188 336,224 248,260 160,224" />
+          <polygon class="n-box" points="248,188 336,224 248,260 160,224" />
+          <text class="name" x="248" y="228" text-anchor="middle">Chromium đứt?</text>
+
+          <polygon class="mask" points="248,288 336,324 248,360 160,324" />
+          <polygon class="n-box" points="248,288 336,324 248,360 160,324" />
+          <text class="name" x="248" y="320" text-anchor="middle">Trang CAPTCHA</text>
+          <text class="name" x="248" y="336" text-anchor="middle">đã chết?</text>
+
+          <polygon class="mask" points="248,388 336,424 248,460 160,424" />
+          <polygon class="n-box" points="248,388 336,424 248,460 160,424" />
+          <text class="name" x="248" y="428" text-anchor="middle">Có người giải?</text>
+
+          <!-- outcomes -->
+          <rect class="mask" x="508" y="102" width="176" height="44" rx="20" />
+          <rect class="n-box" x="508" y="102" width="176" height="44" rx="20" />
+          <text class="name" x="596" y="122" text-anchor="middle">Container restart</text>
+          <text class="sub" x="596" y="137" text-anchor="middle">compose · Render</text>
+
+          <rect class="mask" x="496" y="256" width="200" height="48" rx="20" />
+          <rect class="n-focal" x="496" y="256" width="200" height="48" rx="20" />
+          <text class="name" x="596" y="278" text-anchor="middle">Tự phục hồi trong process</text>
+          <text class="sub" x="596" y="293" text-anchor="middle">không cần ai đụng vào</text>
+
+          <rect class="mask" x="140" y="494" width="216" height="44" rx="20" />
+          <rect class="n-store" x="140" y="494" width="216" height="44" rx="20" />
+          <text class="name" x="248" y="514" text-anchor="middle">Chờ người giải</text>
+          <text class="sub" x="248" y="529" text-anchor="middle">hoặc /captcha/abandon</text>
+
+          <!-- legend -->
+          <line class="lg-line" x1="24" y1="570" x2="736" y2="570" />
+          <text class="lg-txt" x="24" y="590">LEGEND</text>
+          <line class="conn-accent" x1="96" y1="586" x2="128" y2="586" />
+          <text class="lg-txt" x="136" y="590">CA HỎNG PHỔ BIẾN NHẤT</text>
+          <rect class="n-focal" x="340" y="580" width="12" height="12" rx="3" />
+          <text class="lg-txt" x="360" y="590">KHÔNG CẦN NGƯỜI</text>
+        </svg>
+        <figcaption>
+          Hình 5 · Sau khi sửa, ba trong bốn tầng tự thoát; chỉ nhánh chờ người
+          giải CAPTCHA là còn cần thao tác tay.
+        </figcaption>
+      </figure>
+
+      <h2 id="s6">6 · Bảng 14 phát hiện</h2>
+      <p>
+        Xếp theo mức nghiêm trọng. Cột cuối ghi trạng thái sau đợt sửa đi kèm
+        audit này.
+      </p>
+
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Mức</th>
+              <th>Phát hiện</th>
+              <th>Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="num">1</td>
+              <td><span class="sev p0">P0</span></td>
+              <td>
+                Chromium crash là outage im lặng: không có listener
+                <code>disconnected</code>, healthz vẫn 200, không có gì restart.
+              </td>
+              <td><span class="chip c-ok">đã sửa</span></td>
+            </tr>
+            <tr>
+              <td class="num">2</td>
+              <td><span class="sev p0">P0</span></td>
+              <td>
+                CAPTCHA rơi vào <code>error</code> khoá cứng service, không có
+                đường thoát qua API.
+              </td>
+              <td><span class="chip c-ok">đã sửa</span></td>
+            </tr>
+            <tr>
+              <td class="num">3</td>
+              <td><span class="sev p0">P0</span></td>
+              <td>
+                Browser fail lúc boot bị nuốt lỗi và không retry; 503 báo
+                <code>"starting"</code> vĩnh viễn.
+              </td>
+              <td><span class="chip c-ok">đã sửa</span></td>
+            </tr>
+            <tr>
+              <td class="num">4</td>
+              <td><span class="sev p1">P1</span></td>
+              <td>
+                Không có supervisor / restart policy trong repo; không có
+                <code>HEALTHCHECK</code>; <code>CMD ["npm","start"]</code> khiến
+                SIGTERM không tới được node.
+              </td>
+              <td><span class="chip c-ok">đã sửa</span></td>
+            </tr>
+            <tr>
+              <td class="num">5</td>
+              <td><span class="sev p1">P1</span></td>
+              <td>
+                Không có <code>uncaughtException</code>,
+                <code>unhandledRejection</code>, hay graceful shutdown; browser
+                không bao giờ được đóng khi thoát.
+              </td>
+              <td><span class="chip c-ok">đã sửa</span></td>
+            </tr>
+            <tr>
+              <td class="num">6</td>
+              <td><span class="sev p1">P1</span></td>
+              <td>
+                Số tab Chromium không giới hạn — nguyên nhân trực tiếp gây ra
+                phát hiện #1.
+              </td>
+              <td><span class="chip c-ok">đã sửa</span></td>
+            </tr>
+            <tr>
+              <td class="num">7</td>
+              <td><span class="sev p1">P1</span></td>
+              <td>
+                Toàn bộ state bền nằm trên đĩa ephemeral: restart thành công vẫn
+                mất lịch sử tăng trưởng và cookie đã giải CAPTCHA. Volume ở
+                compose/render giữ được dữ liệu qua restart; thêm backend
+                Postgres tuỳ chọn cho trường hợp chạy nhiều instance.
+              </td>
+              <td><span class="chip c-ok">đã sửa</span></td>
+            </tr>
+            <tr>
+              <td class="num">8</td>
+              <td><span class="sev p2">P2</span></td>
+              <td>
+                <code>api-server.js</code> — 1.992 dòng, 31% codebase — không có
+                test nào. Toàn bộ 47 test cũ nằm ở 7 module thuần. Nay auth đã
+                tách thành module thuần có test riêng, và có thêm bộ smoke test
+                chạy app thật trên cổng tạm.
+              </td>
+              <td><span class="chip c-ok">đã sửa</span></td>
+            </tr>
+            <tr>
+              <td class="num">9</td>
+              <td><span class="sev p2">P2</span></td>
+              <td>
+                Base image <code>puppeteer:latest</code> không pin — mỗi lần
+                rebuild là một lần nâng Node/Chromium ngầm.
+              </td>
+              <td><span class="chip c-ok">đã sửa</span></td>
+            </tr>
+            <tr>
+              <td class="num">10</td>
+              <td><span class="sev p2">P2</span></td>
+              <td>
+                Auth <b>fail-open</b>: nếu <code>API_KEY</code> không set,
+                middleware gọi <code>next()</code> ngay và toàn bộ API thành công
+                khai.
+              </td>
+              <td><span class="chip c-ok">đã sửa</span></td>
+            </tr>
+            <tr>
+              <td class="num">11</td>
+              <td><span class="sev p2">P2</span></td>
+              <td>
+                <code>/api/amazon/trends</code> và
+                <code>/api/etsy/trends</code> vẫn sống trong service TikTok,
+                không có trong tài liệu API, trong khi file scraper gốc bị
+                gitignore là “legacy”.
+              </td>
+              <td><span class="chip c-ok">đã sửa</span></td>
+            </tr>
+            <tr>
+              <td class="num">12</td>
+              <td><span class="sev p2">P2</span></td>
+              <td>
+                Định dạng code không nhất quán: chỉ
+                <code>api-server.js</code> theo Prettier, 8 module còn lại dùng
+                4 space / nháy đơn. Không có config Prettier hay lint script.
+              </td>
+              <td><span class="chip c-ok">đã sửa</span></td>
+            </tr>
+            <tr>
+              <td class="num">13</td>
+              <td><span class="sev p2">P2</span></td>
+              <td>
+                Nguy cơ cào gấp đôi: scheduler nội bộ và
+                <code>TRENDING_BOT</code> của ORCAS cùng gọi
+                <code>/api/channel</code>. Chỉ được canh bằng tài liệu.
+              </td>
+              <td><span class="chip c-ok">đã sửa</span></td>
+            </tr>
+            <tr>
+              <td class="num">14</td>
+              <td><span class="sev p3">P3</span></td>
+              <td>
+                <b>Đính chính.</b> Bản đầu của report viết rằng
+                <code>channel-history</code> đọc–sửa–ghi không khoá nên cào song
+                song sẽ mất bản ghi — <b>sai</b>. Nó có
+                <code>withUsernameQueue()</code> nối tiếp mọi read-modify-write
+                theo từng username, cộng temp file đặt tên duy nhất theo
+                pid+timestamp+random, và đã có sẵn một test phủ đúng trường hợp
+                này. Vấn đề thật nhẹ hơn nhiều: ghi lại toàn bộ file mỗi lần cào
+                (O(n) theo số video) và không an toàn nếu nhiều instance dùng
+                chung một volume. Hạ từ P2 xuống P3.
+              </td>
+              <td><span class="chip c-ok">đã sửa</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note good">
+        <strong>Những chỗ làm đúng</strong>
+        Proxy auth circuit breaker tự phục hồi chuẩn mực. Scheduler tự lên lịch
+        lại sau mỗi lượt và skip thay vì chết khi bị chặn. Ghi cookie và history
+        đều atomic (tmp rồi rename). So sánh API key bằng
+        <code>timingSafeEqual</code>. yt-dlp được pin phiên bản. Không có secret
+        nào lọt vào git — <code>.env</code> và <code>cookies.json</code> đều
+        được loại khỏi cả Git lẫn Docker image.
+      </div>
+
+      <h2 id="s7">7 · Cơ chế tự phục hồi đã dựng</h2>
+      <p>
+        Bốn lớp, từ trong ra ngoài. Lớp trong cùng làm phần lớn công việc vì nó
+        bắt được đúng chế độ hỏng hay gặp nhất, thứ mà một restart policy đứng
+        ngoài không bao giờ nhìn thấy.
+      </p>
+
+      <figure class="dg">
+        <svg viewBox="0 0 760 428" role="img" aria-labelledby="a6-title a6-desc">
+          <title id="a6-title">Bốn lớp phòng vệ và rủi ro còn lại</title>
+          <desc id="a6-desc">
+            Lớp trong tiến trình bắt Chromium crash và bẫy CAPTCHA, lớp container
+            bắt tiến trình chết, lớp nền tảng bắt instance hỏng, và lớp lưu trữ
+            bền giữ cookie cùng lịch sử qua các lần restart.
+          </desc>
+          <text class="axis-lbl" x="32" y="40">TỪ TRONG RA NGOÀI ↓</text>
+
+          <rect class="mask" x="32" y="56" width="696" height="64" rx="8" />
+          <rect class="n-focal" x="32" y="56" width="696" height="64" rx="8" />
+          <text class="tag" x="52" y="84">L1</text>
+          <text class="name" x="84" y="84">Trong tiến trình — supervisor + page limiter</text>
+          <text class="sub" x="84" y="102">browser-supervisor.js · heartbeat 30s · backoff 1s→60s</text>
+          <text class="sub" x="712" y="93" text-anchor="end">bắt: Chromium crash · launch fail · bẫy CAPTCHA</text>
+
+          <rect class="mask" x="32" y="132" width="696" height="64" rx="8" />
+          <rect class="n-box" x="32" y="132" width="696" height="64" rx="8" />
+          <text class="tag" x="52" y="160">L2</text>
+          <text class="name" x="84" y="160">Container — HEALTHCHECK + restart policy</text>
+          <text class="sub" x="84" y="178">Dockerfile exec node · compose restart: unless-stopped</text>
+          <text class="sub" x="712" y="169" text-anchor="end">bắt: tiến trình chết · treo không bắt được</text>
+
+          <rect class="mask" x="32" y="208" width="696" height="64" rx="8" />
+          <rect class="n-box" x="32" y="208" width="696" height="64" rx="8" />
+          <text class="tag" x="52" y="236">L3</text>
+          <text class="name" x="84" y="236">Nền tảng — Render healthCheckPath</text>
+          <text class="sub" x="84" y="254">render.yaml · /healthz trả 503 khi browser đứt</text>
+          <text class="sub" x="712" y="245" text-anchor="end">bắt: instance hỏng · deploy lỗi</text>
+
+          <rect class="mask" x="32" y="284" width="696" height="64" rx="8" />
+          <rect class="n-store" x="32" y="284" width="696" height="64" rx="8" />
+          <text class="tag" x="52" y="312">L4</text>
+          <text class="name" x="84" y="312">Lưu trữ bền — volume /app/state</text>
+          <text class="sub" x="84" y="330">TIKTOK_COOKIES_PATH trỏ vào volume · disk 10 GB</text>
+          <text class="sub" x="712" y="321" text-anchor="end">bắt: mất cookie và history khi restart</text>
+
+          <line class="lg-line" x1="24" y1="380" x2="736" y2="380" />
+          <text class="lg-txt" x="24" y="400">LEGEND</text>
+          <rect class="n-focal" x="96" y="390" width="12" height="12" rx="3" />
+          <text class="lg-txt" x="116" y="400">LỚP GÁNH PHẦN LỚN CÔNG VIỆC</text>
+        </svg>
+        <figcaption>
+          Hình 6 · Rủi ro còn lại xuyên qua cả bốn lớp: một CAPTCHA chưa ai giải
+          vẫn dừng việc cào.
+        </figcaption>
+      </figure>
+
+      <h3>Thay đổi cốt lõi: “sẵn sàng” nghĩa là gì</h3>
+      <div class="cmp">
+        <div class="col old">
+          <span class="lbl">Trước</span>
+          <pre><code>res.status(globalBrowser ? 200 : 503)</code></pre>
+          <p>
+            Một object đã chết vẫn truthy. Health check xanh suốt sự cố toàn
+            phần.
+          </p>
+        </div>
+        <div class="col new">
+          <span class="lbl">Sau</span>
+          <pre><code>const s = browserSupervisor.getStatus();
+res.status(s.ready ? 200 : 503)</code></pre>
+          <p>
+            <code>ready</code> gọi <code>isConnected()</code> ở mỗi lần đọc, nên
+            handle chết không bao giờ được tính là sẵn sàng.
+          </p>
+        </div>
+      </div>
+
+      <h3>Chính sách phục hồi</h3>
+      <p>
+        Retry theo kiểu <i>pull</i> chứ không dùng timer: bất kỳ ai gọi tới —
+        một request, scheduler, hay heartbeat — đều đẩy việc phục hồi tiến lên,
+        và cooldown là thứ duy nhất quyết định đã được phép thử lại chưa. Nhờ vậy
+        toàn bộ chính sách kiểm thử được bằng đồng hồ tiêm vào.
+      </p>
+      <pre><code>// browser-supervisor.js
+function noteDisconnect() {
+  browser = null;
+  disconnects += 1;
+  // Crash không phải launch fail: đừng bắt service ngồi chờ
+  // một cooldown mà nó không gây ra.
+  consecutiveFailures = 0;
+  nextRetryAtMs = 0;
+}</code></pre>
+
+      <h3>Đã kiểm chứng bằng cách giết Chromium thật</h3>
+      <p>
+        Không suy luận từ code. Service được chạy thật, rồi 20 tiến trình
+        Chromium bị <code>Stop-Process -Force</code>. Log sau đó:
+      </p>
+      <pre><code>[browser] Chromium is ready.
+[browser] Chromium disconnected; the next request will relaunch it.
+Starting browser with proxy ...
+Loaded 73 TikTok cookies.
+[browser] Chromium is ready.</code></pre>
+      <p>
+        <code>/healthz</code> sau sự cố:
+        <code>disconnects: 1</code>, <code>launches: 2</code>,
+        <code>state: "ready"</code>. Phục hồi mất khoảng 15 giây và
+        <b>không có request nào</b> kích hoạt — heartbeat tự làm.
+      </p>
+
+      <h3>Biến môi trường mới</h3>
+      <dl class="kv">
+        <div>
+          <dt>TIKTOK_MAX_CONCURRENT_PAGES</dt>
+          <dd>
+            Trần số tab Chromium mở cùng lúc, mặc định 3. Request xếp hàng chờ
+            slot và bỏ cuộc với <code>PAGE_LIMIT_TIMEOUT</code> thay vì mở tab
+            tới khi OOM. Trang CAPTCHA đang giữ có thể chiếm thêm một tab ngoài
+            trần này.
+          </dd>
+        </div>
+        <div>
+          <dt>TIKTOK_BROWSER_HEARTBEAT_MS</dt>
+          <dd>
+            Mặc định 30.000. Chạy việc phục hồi kể cả khi không có traffic, và
+            giải phóng CAPTCHA hold quá hạn.
+          </dd>
+        </div>
+        <div>
+          <dt>TIKTOK_BROWSER_RETRY_MIN_MS<br />TIKTOK_BROWSER_RETRY_MAX_MS</dt>
+          <dd>Biên backoff khi launch thất bại, mặc định 1.000 → 60.000.</dd>
+        </div>
+        <div>
+          <dt>TIKTOK_CAPTCHA_MAX_HOLD_MS</dt>
+          <dd>
+            Tự bỏ hold không ai giải sau khoảng này. Mặc định 0 = tắt, để không
+            cắt ngang lúc người vận hành đang giải dở.
+          </dd>
+        </div>
+      </dl>
+
+      <h2 id="s8">8 · Rủi ro còn lại</h2>
+      <p>
+        Cả 14 phát hiện đã được xử lý. Những gì còn lại không phải là việc chưa
+        làm, mà là giới hạn cần biết trước khi tin vào bảng ở trên.
+      </p>
+      <div class="note warn">
+        <strong>Đường tắt máy êm chưa kiểm chứng được</strong>
+        Handler <code>SIGTERM</code>/<code>SIGINT</code> đã đăng ký và Dockerfile
+        đã exec thẳng <code>node</code>, nhưng Windows không có SIGTERM thật —
+        mọi lần gửi tín hiệu đều thành huỷ tiến trình cứng, nên log shutdown
+        không bao giờ chạy trên máy phát triển. Phải xác nhận lại trong container
+        Linux trước khi coi là xong.
+      </div>
+      <div class="note">
+        <strong>CAPTCHA vẫn cần người</strong>
+        Ba trong bốn tầng hỏng nay tự thoát, nhưng scraper không tự giải CAPTCHA
+        và sẽ không bao giờ tự giải. Khi TikTok chặn, việc cào dừng cho tới khi
+        có người xử lý hoặc ai đó gọi
+        <code>POST /api/captcha/abandon</code>. Đặt
+        <code>TIKTOK_CAPTCHA_MAX_HOLD_MS</code> nếu chấp nhận tự bỏ hold sau một
+        khoảng thời gian.
+      </div>
+      <div class="note">
+        <strong>Backend Postgres chưa bật được ngay</strong>
+        Store Postgres đã viết và đã test thật trên Postgres 17, nhưng bật nó
+        cần một bảng mới và quyền ghi ở phía ORCAS — hiện service chỉ có kết nối
+        read-only tới database đó. Mặc định vẫn là file store, nên không bật thì
+        không có gì thay đổi.
+      </div>
+      <div class="note">
+        <strong>Giới hạn tab là ước lượng, chưa đo tải</strong>
+        Trần 3 tab đồng thời chọn theo suy luận về RAM của Chromium chứ chưa
+        chạy load test. Nếu instance có nhiều RAM hơn thì nâng
+        <code>TIKTOK_MAX_CONCURRENT_PAGES</code>; theo dõi
+        <code>pages.queued</code> ở <code>/healthz</code> để biết có đang nghẽn
+        không.
+      </div>
+
+      <footer class="doc">
+        Audit thực hiện trên nhánh
+        <code>chore/env-config-and-risk-report</code>. Bằng chứng lấy từ đọc mã
+        nguồn; chạy <code>npm test</code> (100 test, 88 chạy không cần hạ tầng
+        và 12 test Postgres bỏ qua khi không có database); chạy service thật rồi
+        giết Chromium để quan sát phục hồi; boot thật cả khi thiếu và khi có
+        <code>API_KEY</code>; và chạy bộ test Postgres trên một Postgres 17 thật
+        trong Docker. Mục #14 là đính chính một khẳng định sai của bản report
+        đầu tiên.
+      </footer>
+    </div>
+  </body>
+</html>

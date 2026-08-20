@@ -1,0 +1,13 @@
+node_modules/
+package-lock.json
+
+# Hand-built inline SVG: node coordinates, elbow paths and label masks are
+# positioned on a 4px grid, and reflowing the markup makes that unreadable.
+docs/
+
+# Runtime output and secrets.
+channel-history/
+video-cache/
+cookies.json
+.env
+.env.*
