@@ -136,10 +136,11 @@ mới. Ngoài ra:
 
 ### Auth fail-closed
 
-Service **từ chối khởi động** nếu thiếu `API_KEY`: nó log lý do rồi thoát với mã
-1. Trước đây middleware mở đầu bằng `if (!API_KEY) return next()`, nghĩa là quên
-set biến này là mở toàn bộ `/api` ra Internet mà không có tín hiệu nào. Muốn
-chạy local không key thì đặt `ALLOW_UNAUTHENTICATED=true` một cách có chủ đích.
+Service **từ chối khởi động** nếu thiếu `API_KEY`: nó log lý do rồi thoát với
+exit code 1. Trước đây middleware mở đầu bằng `if (!API_KEY) return next()`,
+nghĩa là quên set biến này là mở toàn bộ `/api` ra Internet mà không có tín
+hiệu nào. Muốn chạy local không key thì đặt `ALLOW_UNAUTHENTICATED=true` một
+cách có chủ đích.
 
 Ngay cả khi bước kiểm tra lúc boot bị bỏ qua, middleware vẫn trả
 `503 API_KEY_NOT_CONFIGURED` cho mọi route `/api` thay vì cho đi. `/healthz`
