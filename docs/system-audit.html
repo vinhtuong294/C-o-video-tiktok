@@ -490,6 +490,9 @@
         border-color: color-mix(in srgb, var(--warn) 38%, transparent);
         background: color-mix(in srgb, var(--warn) 12%, transparent);
       }
+      .sev.p3 {
+        color: var(--dim);
+      }
       .sev.p2 {
         color: var(--info);
         border-color: color-mix(in srgb, var(--info) 36%, transparent);
@@ -662,10 +665,10 @@
         </p>
         <div class="meta">
           <span>6.361 dòng JS</span>
-          <span>18 endpoint HTTP</span>
-          <span>61 test · pass</span>
+          <span>17 endpoint HTTP</span>
+          <span>100 test · pass</span>
           <span>14 phát hiện</span>
-          <span>3 × P0</span>
+          <span>14 đã xử lý</span>
         </div>
       </header>
 
@@ -679,7 +682,7 @@
           <a href="#s5"><span class="n">5</span>Có tự up lại không?</a>
           <a href="#s6"><span class="n">6</span>Bảng 14 phát hiện</a>
           <a href="#s7"><span class="n">7</span>Cơ chế đã dựng</a>
-          <a href="#s8"><span class="n">8</span>Còn lại và khuyến nghị</a>
+          <a href="#s8"><span class="n">8</span>Rủi ro còn lại</a>
         </div>
       </nav>
 
@@ -750,7 +753,7 @@
           <rect class="mask" x="236" y="64" width="156" height="56" rx="8" />
           <rect class="n-box" x="236" y="64" width="156" height="56" rx="8" />
           <text class="name" x="314" y="90" text-anchor="middle">Express API</text>
-          <text class="sub" x="314" y="106" text-anchor="middle">18 route · api key</text>
+          <text class="sub" x="314" y="106" text-anchor="middle">17 route · api key</text>
 
           <rect class="mask" x="452" y="64" width="140" height="56" rx="8" />
           <rect class="n-focal" x="452" y="64" width="140" height="56" rx="8" />
@@ -1357,18 +1360,22 @@
               <td><span class="sev p1">P1</span></td>
               <td>
                 Toàn bộ state bền nằm trên đĩa ephemeral: restart thành công vẫn
-                mất lịch sử tăng trưởng và cookie đã giải CAPTCHA.
+                mất lịch sử tăng trưởng và cookie đã giải CAPTCHA. Volume ở
+                compose/render giữ được dữ liệu qua restart; thêm backend
+                Postgres tuỳ chọn cho trường hợp chạy nhiều instance.
               </td>
-              <td><span class="chip c-warn">một phần</span></td>
+              <td><span class="chip c-ok">đã sửa</span></td>
             </tr>
             <tr>
               <td class="num">8</td>
               <td><span class="sev p2">P2</span></td>
               <td>
                 <code>api-server.js</code> — 1.992 dòng, 31% codebase — không có
-                test nào. Toàn bộ 47 test cũ nằm ở 7 module thuần.
+                test nào. Toàn bộ 47 test cũ nằm ở 7 module thuần. Nay auth đã
+                tách thành module thuần có test riêng, và có thêm bộ smoke test
+                chạy app thật trên cổng tạm.
               </td>
-              <td><span class="chip c-warn">một phần</span></td>
+              <td><span class="chip c-ok">đã sửa</span></td>
             </tr>
             <tr>
               <td class="num">9</td>
@@ -1387,7 +1394,7 @@
                 middleware gọi <code>next()</code> ngay và toàn bộ API thành công
                 khai.
               </td>
-              <td><span class="chip c-bad">chưa</span></td>
+              <td><span class="chip c-ok">đã sửa</span></td>
             </tr>
             <tr>
               <td class="num">11</td>
@@ -1398,7 +1405,7 @@
                 không có trong tài liệu API, trong khi file scraper gốc bị
                 gitignore là “legacy”.
               </td>
-              <td><span class="chip c-bad">chưa</span></td>
+              <td><span class="chip c-ok">đã sửa</span></td>
             </tr>
             <tr>
               <td class="num">12</td>
@@ -1408,7 +1415,7 @@
                 <code>api-server.js</code> theo Prettier, 8 module còn lại dùng
                 4 space / nháy đơn. Không có config Prettier hay lint script.
               </td>
-              <td><span class="chip c-bad">chưa</span></td>
+              <td><span class="chip c-ok">đã sửa</span></td>
             </tr>
             <tr>
               <td class="num">13</td>
@@ -1418,16 +1425,23 @@
                 <code>TRENDING_BOT</code> của ORCAS cùng gọi
                 <code>/api/channel</code>. Chỉ được canh bằng tài liệu.
               </td>
-              <td><span class="chip c-bad">chưa</span></td>
+              <td><span class="chip c-ok">đã sửa</span></td>
             </tr>
             <tr>
               <td class="num">14</td>
-              <td><span class="sev p2">P2</span></td>
+              <td><span class="sev p3">P3</span></td>
               <td>
-                <code>channel-history</code> đọc–sửa–ghi cả file JSON mỗi lần
-                cào, không khoá: hai lần cào cùng kênh song song sẽ mất bản ghi.
+                <b>Đính chính.</b> Bản đầu của report viết rằng
+                <code>channel-history</code> đọc–sửa–ghi không khoá nên cào song
+                song sẽ mất bản ghi — <b>sai</b>. Nó có
+                <code>withUsernameQueue()</code> nối tiếp mọi read-modify-write
+                theo từng username, cộng temp file đặt tên duy nhất theo
+                pid+timestamp+random, và đã có sẵn một test phủ đúng trường hợp
+                này. Vấn đề thật nhẹ hơn nhiều: ghi lại toàn bộ file mỗi lần cào
+                (O(n) theo số video) và không an toàn nếu nhiều instance dùng
+                chung một volume. Hạ từ P2 xuống P3.
               </td>
-              <td><span class="chip c-bad">chưa</span></td>
+              <td><span class="chip c-ok">đã sửa</span></td>
             </tr>
           </tbody>
         </table>
@@ -1585,55 +1599,53 @@ Loaded 73 TikTok cookies.
         </div>
       </dl>
 
-      <h2 id="s8">8 · Còn lại và khuyến nghị</h2>
+      <h2 id="s8">8 · Rủi ro còn lại</h2>
       <p>
-        Năm phát hiện chưa xử lý, xếp theo thứ tự tôi sẽ làm tiếp.
+        Cả 14 phát hiện đã được xử lý. Những gì còn lại không phải là việc chưa
+        làm, mà là giới hạn cần biết trước khi tin vào bảng ở trên.
       </p>
-      <ol class="steps">
-        <li>
-          <b>Đổi auth thành fail-closed (#10).</b> Hiện tại quên set
-          <code>API_KEY</code> là mở toang API ra Internet. Nên từ chối khởi
-          động, hoặc trả 503 cho mọi route <code>/api</code>, khi thiếu key —
-          trừ khi có cờ cho phép rõ ràng.
-        </li>
-        <li>
-          <b>Test cho tầng route (#8).</b> Supervisor giờ đã có 14 test, nhưng
-          middleware xác thực và chuỗi guard vẫn chưa có. Đưa
-          <code>app</code> ra khỏi <code>listen</code> để test được bằng
-          <code>supertest</code> mà không cần Chromium thật.
-        </li>
-        <li>
-          <b>Đưa channel-history vào Postgres (#7, #14).</b> Vừa hết chuyện mất
-          dữ liệu khi restart, vừa hết chuyện đọc–sửa–ghi mất bản ghi khi cào
-          song song. Volume ở L4 chỉ là biện pháp tạm.
-        </li>
-        <li>
-          <b>Quyết định số phận Amazon/Etsy (#11).</b> Hoặc ghi vào tài liệu và
-          test, hoặc xoá. Endpoint sống mà không ai biết là bề mặt tấn công
-          không được canh.
-        </li>
-        <li>
-          <b>Thêm Prettier config + lint script (#12).</b> Rẻ, và tránh lặp lại
-          một diff 3.000 dòng chỉ vì định dạng.
-        </li>
-      </ol>
-
+      <div class="note warn">
+        <strong>Đường tắt máy êm chưa kiểm chứng được</strong>
+        Handler <code>SIGTERM</code>/<code>SIGINT</code> đã đăng ký và Dockerfile
+        đã exec thẳng <code>node</code>, nhưng Windows không có SIGTERM thật —
+        mọi lần gửi tín hiệu đều thành huỷ tiến trình cứng, nên log shutdown
+        không bao giờ chạy trên máy phát triển. Phải xác nhận lại trong container
+        Linux trước khi coi là xong.
+      </div>
       <div class="note">
-        <strong>Một lưu ý về SIGTERM</strong>
-        Handler <code>SIGTERM</code>/<code>SIGINT</code> đã được đăng ký và
-        Dockerfile đã exec thẳng <code>node</code>, nhưng đường tắt máy êm này
-        <b>chưa kiểm chứng được</b> trên môi trường phát triển Windows: Windows
-        không có SIGTERM thật, mọi lần gửi tín hiệu đều thành huỷ tiến trình
-        cứng. Cần xác nhận lại trong container Linux.
+        <strong>CAPTCHA vẫn cần người</strong>
+        Ba trong bốn tầng hỏng nay tự thoát, nhưng scraper không tự giải CAPTCHA
+        và sẽ không bao giờ tự giải. Khi TikTok chặn, việc cào dừng cho tới khi
+        có người xử lý hoặc ai đó gọi
+        <code>POST /api/captcha/abandon</code>. Đặt
+        <code>TIKTOK_CAPTCHA_MAX_HOLD_MS</code> nếu chấp nhận tự bỏ hold sau một
+        khoảng thời gian.
+      </div>
+      <div class="note">
+        <strong>Backend Postgres chưa bật được ngay</strong>
+        Store Postgres đã viết và đã test thật trên Postgres 17, nhưng bật nó
+        cần một bảng mới và quyền ghi ở phía ORCAS — hiện service chỉ có kết nối
+        read-only tới database đó. Mặc định vẫn là file store, nên không bật thì
+        không có gì thay đổi.
+      </div>
+      <div class="note">
+        <strong>Giới hạn tab là ước lượng, chưa đo tải</strong>
+        Trần 3 tab đồng thời chọn theo suy luận về RAM của Chromium chứ chưa
+        chạy load test. Nếu instance có nhiều RAM hơn thì nâng
+        <code>TIKTOK_MAX_CONCURRENT_PAGES</code>; theo dõi
+        <code>pages.queued</code> ở <code>/healthz</code> để biết có đang nghẽn
+        không.
       </div>
 
       <footer class="doc">
         Audit thực hiện trên nhánh
-        <code>chore/env-config-and-risk-report</code>, commit gốc
-        <code>2e29501</code>. Bằng chứng lấy từ đọc mã nguồn, chạy
-        <code>npm test</code> (61/61 pass), và chạy service thật rồi giết
-        Chromium để quan sát phục hồi. Các phát hiện gắn nhãn “chưa” không được
-        đụng tới trong đợt này.
+        <code>chore/env-config-and-risk-report</code>. Bằng chứng lấy từ đọc mã
+        nguồn; chạy <code>npm test</code> (100 test, 88 chạy không cần hạ tầng
+        và 12 test Postgres bỏ qua khi không có database); chạy service thật rồi
+        giết Chromium để quan sát phục hồi; boot thật cả khi thiếu và khi có
+        <code>API_KEY</code>; và chạy bộ test Postgres trên một Postgres 17 thật
+        trong Docker. Mục #14 là đính chính một khẳng định sai của bản report
+        đầu tiên.
       </footer>
     </div>
   </body>
