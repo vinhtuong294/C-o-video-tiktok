@@ -1893,7 +1893,12 @@ function startBrowserHeartbeat() {
 // A misconfigured deploy should fail loudly here rather than quietly serve
 // every scrape endpoint to the internet.
 function assertAuthConfigured() {
-  if (isAuthConfigured({ apiKey: API_KEY, allowUnauthenticated: ALLOW_UNAUTHENTICATED })) {
+  if (
+    isAuthConfigured({
+      apiKey: API_KEY,
+      allowUnauthenticated: ALLOW_UNAUTHENTICATED,
+    })
+  ) {
     return;
   }
   console.error(

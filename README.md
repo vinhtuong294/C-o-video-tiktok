@@ -92,7 +92,9 @@ Invoke-RestMethod "https://<service>.onrender.com/api/shop?productId=17324794164
 Khi xử lý nhiều mục, backend có thể gọi đồng thời với `Promise.all`, nhưng nên giới hạn concurrency để tránh quá tải Chromium hoặc bị TikTok rate-limit:
 
 ```js
-const results = await Promise.all(items.map(item => fetch(item.url).then(response => response.json())));
+const results = await Promise.all(
+  items.map((item) => fetch(item.url).then((response) => response.json())),
+);
 ```
 
 ## Tự phục hồi khi service down
