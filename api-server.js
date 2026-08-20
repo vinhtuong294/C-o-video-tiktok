@@ -2,7 +2,6 @@ require("dotenv").config();
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
-const crypto = require("crypto");
 const puppeteer = require("puppeteer-extra");
 const StealthPlugin = require("puppeteer-extra-plugin-stealth");
 const { Pool } = require("pg");
@@ -19,6 +18,7 @@ const {
   classifyProductImage,
 } = require("./image-classifier");
 const { createProxyCircuit } = require("./proxy-circuit");
+const { createApiKeyAuth, isAuthConfigured } = require("./api-key-auth");
 const {
   createBrowserSupervisor,
   createPageLimiter,
@@ -40,6 +40,8 @@ const ALLOW_PRIVATE_NETWORK_WITHOUT_API_KEY =
   String(
     process.env.ALLOW_PRIVATE_NETWORK_WITHOUT_API_KEY || "",
   ).toLowerCase() === "true";
+const ALLOW_UNAUTHENTICATED =
+  String(process.env.ALLOW_UNAUTHENTICATED || "").toLowerCase() === "true";
 
 const proxyHost = process.env.TIKTOK_PROXY_HOST;
 const proxyPort = process.env.TIKTOK_PROXY_PORT;
@@ -764,32 +766,14 @@ app.get("/healthz", (_req, res) => {
 
 app.use(express.json({ limit: "128kb" }));
 
-app.use("/api", (req, res, next) => {
-  if (!API_KEY) return next();
-
-  const remoteAddress = req.socket.remoteAddress || "";
-  const privateNetworkRequest =
-    /^(::ffff:)?(?:10\.|127\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(
-      remoteAddress,
-    ) || remoteAddress === "::1";
-  if (ALLOW_PRIVATE_NETWORK_WITHOUT_API_KEY && privateNetworkRequest)
-    return next();
-
-  const authorization = req.get("authorization") || "";
-  const providedKey =
-    req.get("x-api-key") || authorization.replace(/^Bearer\s+/i, "");
-  const expected = Buffer.from(API_KEY);
-  const provided = Buffer.from(providedKey);
-  const matches =
-    provided.length === expected.length &&
-    crypto.timingSafeEqual(provided, expected);
-
-  if (!matches) {
-    return res.status(401).json({ status: "error", message: "Unauthorized" });
-  }
-
-  return next();
-});
+app.use(
+  "/api",
+  createApiKeyAuth({
+    apiKey: API_KEY,
+    allowPrivateNetwork: ALLOW_PRIVATE_NETWORK_WITHOUT_API_KEY,
+    allowUnauthenticated: ALLOW_UNAUTHENTICATED,
+  }),
+);
 
 app.get("/api/captcha/status", async (_req, res) => {
   try {
@@ -2101,6 +2085,21 @@ function startBrowserHeartbeat() {
   if (typeof timer.unref === "function") timer.unref();
   return timer;
 }
+
+// A misconfigured deploy should fail loudly here rather than quietly serve
+// every scrape endpoint to the internet.
+function assertAuthConfigured() {
+  if (isAuthConfigured({ apiKey: API_KEY, allowUnauthenticated: ALLOW_UNAUTHENTICATED })) {
+    return;
+  }
+  console.error(
+    "API_KEY is not set. Refusing to start with an unauthenticated /api " +
+      "surface. Set API_KEY, or set ALLOW_UNAUTHENTICATED=true to override.",
+  );
+  process.exit(1);
+}
+
+assertAuthConfigured();
 
 const server = app.listen(PORT, "0.0.0.0", async () => {
   console.log(`TikTok Scraper API listening on port ${PORT}.`);

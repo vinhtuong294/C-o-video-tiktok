@@ -126,6 +126,17 @@ mới. Ngoài ra:
 - `TIKTOK_CAPTCHA_MAX_HOLD_MS` (mặc định 0 = tắt) tự giải phóng hold không ai
   giải sau khoảng thời gian đặt ra.
 
+### Auth fail-closed
+
+Service **từ chối khởi động** nếu thiếu `API_KEY`: nó log lý do rồi thoát với mã
+1. Trước đây middleware mở đầu bằng `if (!API_KEY) return next()`, nghĩa là quên
+set biến này là mở toàn bộ `/api` ra Internet mà không có tín hiệu nào. Muốn
+chạy local không key thì đặt `ALLOW_UNAUTHENTICATED=true` một cách có chủ đích.
+
+Ngay cả khi bước kiểm tra lúc boot bị bỏ qua, middleware vẫn trả
+`503 API_KEY_NOT_CONFIGURED` cho mọi route `/api` thay vì cho đi. `/healthz`
+không cần key nên health check của PaaS vẫn hoạt động bình thường.
+
 ## Bảo mật và bảo trì
 
 Cookie TikTok và proxy credential là thông tin phiên đăng nhập/định danh nhạy cảm. Nếu đã từng chia sẻ hoặc commit các giá trị hiện tại, hãy thu hồi/đổi chúng trước khi deploy. Khi cookie hết hạn, tạo lại `cookies.json`, cập nhật secret `TIKTOK_COOKIES_B64` trên PaaS và redeploy; không cần commit cookie vào GitHub.
