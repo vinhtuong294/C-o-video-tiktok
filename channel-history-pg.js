@@ -123,7 +123,10 @@ function createChannelHistoryPgStore(options = {}) {
         [channel, videoIds],
       );
       const firstByVideo = new Map(
-        firstRows.map((row) => [row.video_id, toIsoOrNull(row.first_scanned_at)]),
+        firstRows.map((row) => [
+          row.video_id,
+          toIsoOrNull(row.first_scanned_at),
+        ]),
       );
 
       const results = {};

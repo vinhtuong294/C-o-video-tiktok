@@ -18,7 +18,21 @@ let pool;
 
 test.before(async () => {
   if (!DATABASE_URL) return;
+
+  // Refuse to touch anything that is not obviously a scratch database: this
+  // hook drops the table, and a mistyped URL should not be able to do that to
+  // real history.
+  const databaseName = new URL(DATABASE_URL).pathname.slice(1);
+  if (!/test/i.test(databaseName)) {
+    throw new Error(
+      `TEST_DATABASE_URL must point at a database whose name contains "test"; got "${databaseName}"`,
+    );
+  }
+
   pool = new Pool({ connectionString: DATABASE_URL, max: 4 });
+  // Start from nothing so a rerun cannot inherit rows from the last one, and
+  // so the first case genuinely exercises schema creation.
+  await pool.query("DROP TABLE IF EXISTS tiktok_channel_snapshots");
 });
 
 test.after(async () => {
@@ -124,7 +138,10 @@ describe("a snapshot without a view count is dropped, not stored as zero", async
   });
 
   assert.deepEqual(Object.keys(results), ["7662401212033142029"]);
-  assert.deepEqual(await subject.getHistory(channel, "7659572980258721038"), []);
+  assert.deepEqual(
+    await subject.getHistory(channel, "7659572980258721038"),
+    [],
+  );
 });
 
 describe("history per video is capped, dropping the oldest first", async () => {
@@ -164,8 +181,14 @@ describe("the cap applies per video, not per channel", async () => {
     });
   }
 
-  assert.equal((await subject.getHistory(channel, "7659572980258721038")).length, 2);
-  assert.equal((await subject.getHistory(channel, "7662401212033142029")).length, 2);
+  assert.equal(
+    (await subject.getHistory(channel, "7659572980258721038")).length,
+    2,
+  );
+  assert.equal(
+    (await subject.getHistory(channel, "7662401212033142029")).length,
+    2,
+  );
 });
 
 describe("re-scraping at the same instant updates rather than erroring", async () => {
@@ -207,7 +230,10 @@ describe("getLastScannedAt reports the newest scrape, or null when there is none
     videos: [{ videoId: "7662401212033142029", viewCount: 2 }],
   });
 
-  assert.equal(await subject.getLastScannedAt(channel), "2026-08-20T04:30:00.000Z");
+  assert.equal(
+    await subject.getLastScannedAt(channel),
+    "2026-08-20T04:30:00.000Z",
+  );
 });
 
 describe("one channel's history never leaks into another's", async () => {
@@ -289,5 +315,8 @@ describe("a store is usable when the schema already exists", async () => {
     videos: [{ videoId: "7659572980258721038", viewCount: 9 }],
   });
 
-  assert.equal((await subject.getHistory(channel, "7659572980258721038")).length, 1);
+  assert.equal(
+    (await subject.getHistory(channel, "7659572980258721038")).length,
+    1,
+  );
 });
