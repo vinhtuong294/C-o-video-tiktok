@@ -147,6 +147,7 @@ function createChannelHistoryStore(options = {}) {
                 store.videos[videoId] = entry;
             }
 
+            store.lastScannedAt = scannedAtIso;
             await writeStore(normalizedUsername, store);
             return results;
         });
@@ -160,7 +161,15 @@ function createChannelHistoryStore(options = {}) {
         return entry && Array.isArray(entry.history) ? entry.history : [];
     }
 
-    return { recordSnapshot, getHistory };
+    // Lets a caller skip a channel that was scraped moments ago. Files written
+    // before this field existed simply report null, so no migration is needed.
+    async function getLastScannedAt(username) {
+        const store = await readStore(normalizeUsername(username));
+        const stamp = Date.parse(store.lastScannedAt);
+        return Number.isFinite(stamp) ? new Date(stamp).toISOString() : null;
+    }
+
+    return { recordSnapshot, getHistory, getLastScannedAt };
 }
 
 module.exports = {

@@ -180,3 +180,54 @@ test('getHistory returns an empty array for a video that was never recorded', as
     const history = await store.getHistory('creator.name', '7659572980258721038');
     assert.deepEqual(history, []);
 });
+
+test('getLastScannedAt reports when the channel was last scraped', async (t) => {
+    const { historyDir, store } = await makeStore();
+    t.after(() => fs.promises.rm(historyDir, { recursive: true, force: true }));
+
+    assert.equal(await store.getLastScannedAt('creator.name'), null);
+
+    await store.recordSnapshot({
+        username: 'creator.name',
+        scannedAt: '2026-08-20T04:00:00.000Z',
+        videos: [{ videoId: '7659572980258721038', viewCount: 10 }]
+    });
+    assert.equal(
+        await store.getLastScannedAt('creator.name'),
+        '2026-08-20T04:00:00.000Z'
+    );
+
+    await store.recordSnapshot({
+        username: 'creator.name',
+        scannedAt: '2026-08-20T05:30:00.000Z',
+        videos: [{ videoId: '7659572980258721038', viewCount: 20 }]
+    });
+    assert.equal(
+        await store.getLastScannedAt('creator.name'),
+        '2026-08-20T05:30:00.000Z'
+    );
+});
+
+test('getLastScannedAt tolerates history files written before the field existed', async (t) => {
+    const { historyDir, store } = await makeStore();
+    t.after(() => fs.promises.rm(historyDir, { recursive: true, force: true }));
+
+    await fs.promises.mkdir(historyDir, { recursive: true });
+    await fs.promises.writeFile(
+        path.join(historyDir, 'creator.name.json'),
+        JSON.stringify({ videos: { 7659572980258721038: { history: [] } } }),
+        'utf8'
+    );
+
+    assert.equal(await store.getLastScannedAt('creator.name'), null);
+});
+
+test('getLastScannedAt rejects an unsafe channel name like the other readers', async (t) => {
+    const { historyDir, store } = await makeStore();
+    t.after(() => fs.promises.rm(historyDir, { recursive: true, force: true }));
+
+    await assert.rejects(
+        store.getLastScannedAt('../../etc/passwd'),
+        error => error.code === 'INVALID_CHANNEL_USERNAME'
+    );
+});

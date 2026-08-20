@@ -41,7 +41,7 @@ test('runOnce scrapes every active channel and reports success counts', async ()
 
     const result = await scheduler.runOnce('manual');
     assert.deepEqual(scraped, ['alice', 'bob', 'carol']);
-    assert.deepEqual(result, { status: 'completed', processed: 3, succeeded: 3, failed: 0 });
+    assert.deepEqual(result, { status: 'completed', processed: 3, succeeded: 3, failed: 0, skippedRecent: 0 });
     assert.deepEqual(clock.waits, [2000, 2000]);
 });
 
@@ -60,7 +60,7 @@ test('a failing channel is isolated: later channels still run and the run still 
 
     const result = await scheduler.runOnce('manual');
     assert.deepEqual(scraped, ['alice', 'bob']);
-    assert.deepEqual(result, { status: 'completed', processed: 2, succeeded: 1, failed: 1 });
+    assert.deepEqual(result, { status: 'completed', processed: 2, succeeded: 1, failed: 1, skippedRecent: 0 });
     assert.match(scheduler.getStatus().lastError, /^alice: CAPTCHA_DETECTED$/);
 });
 
@@ -95,7 +95,7 @@ test('shouldStop tripped mid-run halts remaining channels', async () => {
 
     const result = await scheduler.runOnce('manual');
     assert.deepEqual(scraped, ['alice']);
-    assert.deepEqual(result, { status: 'completed', processed: 1, succeeded: 1, failed: 0 });
+    assert.deepEqual(result, { status: 'completed', processed: 1, succeeded: 1, failed: 0, skippedRecent: 0 });
     assert.equal(scheduler.getStatus().lastSkippedReason, 'PROXY_AUTH_FAILED');
 });
 
@@ -177,4 +177,99 @@ test('start() with a short delay actually runs and reschedules', async (t) => {
     }
     assert.equal(calls, 1);
     assert.equal(scheduler.getStatus().active, true);
+});
+
+test('a channel scraped moments ago is skipped instead of scraped twice', async () => {
+    const scraped = [];
+    const nowMs = Date.parse('2026-08-20T06:00:00.000Z');
+    const lastScraped = {
+        alice: '2026-08-20T05:58:00.000Z', // 2 minutes ago — too soon
+        bob: '2026-08-20T05:30:00.000Z', // 30 minutes ago — due
+        carol: null // never scraped
+    };
+    const scheduler = createChannelScheduler({
+        listActiveChannels: async () => ['alice', 'bob', 'carol'],
+        scrapeChannel: async (handle) => { scraped.push(handle); },
+        getLastScrapedAt: async (handle) => lastScraped[handle],
+        minRescrapeIntervalMs: 10 * 60_000,
+        now: () => nowMs,
+        sleep: async () => {}
+    });
+
+    const result = await scheduler.runOnce('manual');
+
+    assert.deepEqual(scraped, ['bob', 'carol']);
+    assert.deepEqual(result, {
+        status: 'completed',
+        processed: 2,
+        succeeded: 2,
+        failed: 0,
+        skippedRecent: 1
+    });
+    assert.equal(scheduler.getStatus().lastSkippedRecent, 1);
+});
+
+test('skipped channels do not burn a pacing delay', async () => {
+    const clock = fakeClock();
+    const scheduler = createChannelScheduler({
+        listActiveChannels: async () => ['stale', 'fresh', 'due'],
+        scrapeChannel: async () => {},
+        getLastScrapedAt: async (handle) =>
+            handle === 'fresh' ? new Date(clock.now()).toISOString() : null,
+        minRescrapeIntervalMs: 60_000,
+        channelDelayMinMs: 2000,
+        channelDelayMaxMs: 2000,
+        now: clock.now,
+        sleep: clock.sleep,
+        random: () => 0
+    });
+
+    await scheduler.runOnce('manual');
+
+    // Two channels actually scraped, so exactly one delay between them.
+    assert.deepEqual(clock.waits, [2000]);
+});
+
+test('the freshness check defaults to off so existing deployments are unchanged', async () => {
+    const scraped = [];
+    const scheduler = createChannelScheduler({
+        listActiveChannels: async () => ['alice'],
+        scrapeChannel: async (handle) => { scraped.push(handle); },
+        minRescrapeIntervalMs: 0,
+        getLastScrapedAt: async () => new Date().toISOString(),
+        sleep: async () => {}
+    });
+
+    await scheduler.runOnce('manual');
+
+    assert.deepEqual(scraped, ['alice']);
+});
+
+test('a broken freshness lookup scrapes rather than silently stalling the run', async () => {
+    const scraped = [];
+    const scheduler = createChannelScheduler({
+        listActiveChannels: async () => ['alice'],
+        scrapeChannel: async (handle) => { scraped.push(handle); },
+        getLastScrapedAt: async () => { throw new Error('history unreadable'); },
+        minRescrapeIntervalMs: 10 * 60_000,
+        sleep: async () => {}
+    });
+
+    const result = await scheduler.runOnce('manual');
+
+    assert.deepEqual(scraped, ['alice']);
+    assert.equal(result.skippedRecent, 0);
+});
+
+test('getStatus exposes the rescrape interval so the guard is observable', () => {
+    const scheduler = createChannelScheduler({
+        listActiveChannels: async () => [],
+        scrapeChannel: async () => {},
+        intervalMs: 15 * 60_000
+    });
+
+    // Defaults to 80% of the run interval: long enough to stop a second caller
+    // doubling the rate, short enough that ordinary jitter still scrapes.
+    assert.equal(scheduler.getStatus().minRescrapeIntervalMs, 12 * 60_000);
+    assert.equal(scheduler.getStatus().lastSkippedRecent, 0);
 });

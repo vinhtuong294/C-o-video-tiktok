@@ -180,6 +180,10 @@ const channelScheduler = createChannelScheduler({
   channelDelayMinMs: process.env.TIKTOK_CHANNEL_SCHEDULER_DELAY_MIN_MS,
   channelDelayMaxMs: process.env.TIKTOK_CHANNEL_SCHEDULER_DELAY_MAX_MS,
   maxChannelsPerRun: process.env.TIKTOK_CHANNEL_SCHEDULER_MAX_CHANNELS,
+  // Stops this scheduler re-scraping a channel that ORCAS's own trending bot
+  // already covered this cycle. Defaults to 80% of the run interval.
+  minRescrapeIntervalMs: process.env.TIKTOK_CHANNEL_MIN_RESCRAPE_MS,
+  getLastScrapedAt: (handle) => channelHistory.getLastScannedAt(handle),
   shouldStop: () => {
     if (!browserSupervisor.isReady()) return "BROWSER_NOT_READY";
     if (captchaDetected) return "CAPTCHA_DETECTED";

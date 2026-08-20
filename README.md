@@ -66,6 +66,14 @@ chu kỳ (`TIKTOK_CHANNEL_SCHEDULER_INTERVAL_MS`, mặc định 15 phút), có d
 giữa các kênh để tránh dồn tải lên proxy/TikTok. Xem trạng thái tại
 `GET /api/channel-scheduler/status`, kích hoạt chạy ngay bằng `POST /api/channel-scheduler/run`.
 
+Scheduler bỏ qua kênh nào vừa được cào trong vòng
+`TIKTOK_CHANNEL_MIN_RESCRAPE_MS` (mặc định 80% của chu kỳ chạy), dựa trên mốc
+thời gian cào gần nhất lưu trong `channel-history`. Nhờ vậy bật đồng thời hai
+scheduler không còn làm tần suất cào gấp đôi — và cơ chế này chặn được trùng lặp
+từ **mọi** nguồn gọi, không riêng ORCAS. Đặt `0` để tắt. Số kênh bị bỏ qua vì
+lý do này hiển thị ở `lastSkippedRecent` trong
+`GET /api/channel-scheduler/status`.
+
 **Lưu ý quan trọng:** ORCAS VIDEO đã có sẵn một scheduler nội bộ riêng
 (`TRENDING_BOT_ENABLED`, mặc định bật khi chạy qua Docker Compose) tự gọi vào
 `/api/channel` của chính service này mỗi `TRENDING_BOT_INTERVAL_SECONDS` (mặc định 900s).
