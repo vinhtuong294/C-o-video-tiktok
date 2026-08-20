@@ -57,6 +57,22 @@ Response trả kèm `viewCountDelta`, `likeCountDelta`... so với lần cào g�
 `/api/channel/history` để lấy toàn bộ dãy snapshot đã lưu của một video (tối đa
 `TIKTOK_CHANNEL_HISTORY_MAX_ENTRIES` bản ghi, mặc định 500) và tự vẽ biểu đồ tăng trưởng.
 
+### Lưu lịch sử vào Postgres (tùy chọn)
+
+Mặc định history nằm ở file JSON, mỗi kênh một file, ghi lại toàn bộ file mỗi
+lần cào. Đủ dùng cho một container có volume, nhưng không chia sẻ được giữa hai
+container và ORCAS không query thẳng được.
+
+Đặt `TIKTOK_HISTORY_DATABASE_URL` trỏ tới một Postgres có quyền ghi để đổi sang
+bảng `tiktok_channel_snapshots`. Schema ở [db/channel-history.sql](db/channel-history.sql),
+service tự apply lúc dùng lần đầu; nếu role không có quyền tạo bảng thì apply
+tay bằng `psql "$TIKTOK_HISTORY_DATABASE_URL" -f db/channel-history.sql` — DDL
+idempotent nên chạy lại vô hại. Không set biến này thì mọi thứ y như cũ.
+
+Lưu ý đây là kết nối **khác** với `TIKTOK_CHANNEL_SOURCE_DATABASE_URL` (chỉ đọc
+danh sách kênh của ORCAS). Ghi history cần bảng mới và quyền ghi, phải thống
+nhất với bên ORCAS trước khi bật.
+
 ### Tự cào định kỳ (tùy chọn)
 
 Đặt `TIKTOK_CHANNEL_SCHEDULER_ENABLED=true` và `TIKTOK_CHANNEL_SOURCE_DATABASE_URL` (kết

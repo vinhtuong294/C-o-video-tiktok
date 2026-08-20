@@ -189,4 +189,8 @@ module.exports = {
   createChannelHistoryStore,
   normalizeUsername,
   normalizeVideoId,
+  // Shared with the Postgres backend so both stores produce the same snapshot
+  // shape and the same delta arithmetic.
+  statSnapshot,
+  VIDEO_ID_PATTERN,
 };

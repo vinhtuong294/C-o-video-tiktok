@@ -11,6 +11,7 @@ const {
   ChannelHistoryError,
 } = require("./channel-history");
 const { createChannelScheduler } = require("./channel-scheduler");
+const { createChannelHistoryPgStore } = require("./channel-history-pg");
 const {
   PRODUCT_IMAGE_MAX_ASPECT,
   PRODUCT_IMAGE_MIN_ASPECT,
@@ -131,12 +132,27 @@ const videoCache = createVideoCache({
     password: proxyPassword,
   },
 });
-const channelHistory = createChannelHistoryStore({
-  historyDir:
-    process.env.TIKTOK_CHANNEL_HISTORY_DIR ||
-    path.join(path.dirname(cookiesPath), "channel-history"),
-  maxEntriesPerVideo: process.env.TIKTOK_CHANNEL_HISTORY_MAX_ENTRIES,
-});
+// Scrape history has two interchangeable backends. Files are the default and
+// need no infrastructure, but one JSON document per channel rewritten on every
+// scrape cannot be shared by two containers and cannot be queried by ORCAS.
+// Point TIKTOK_HISTORY_DATABASE_URL at a writable Postgres to switch; the
+// schema lives in db/channel-history.sql and is applied on first use.
+const historyDatabaseUrl = process.env.TIKTOK_HISTORY_DATABASE_URL || "";
+const historyPool = historyDatabaseUrl
+  ? new Pool({ connectionString: historyDatabaseUrl, max: 4 })
+  : null;
+const channelHistory = historyPool
+  ? createChannelHistoryPgStore({
+      pool: historyPool,
+      maxEntriesPerVideo: process.env.TIKTOK_CHANNEL_HISTORY_MAX_ENTRIES,
+    })
+  : createChannelHistoryStore({
+      historyDir:
+        process.env.TIKTOK_CHANNEL_HISTORY_DIR ||
+        path.join(path.dirname(cookiesPath), "channel-history"),
+      maxEntriesPerVideo: process.env.TIKTOK_CHANNEL_HISTORY_MAX_ENTRIES,
+    });
+console.log(`Channel history backend: ${historyPool ? "postgres" : "files"}.`);
 
 const CHANNEL_SCHEDULER_ENABLED =
   String(process.env.TIKTOK_CHANNEL_SCHEDULER_ENABLED || "").toLowerCase() ===
@@ -1943,6 +1959,7 @@ if (require.main === module) {
     await new Promise((resolve) => server.close(resolve));
     await browserSupervisor.close();
     await orcasChannelsPool?.end().catch(() => {});
+    await historyPool?.end().catch(() => {});
     process.exit(exitCode);
   }
 
