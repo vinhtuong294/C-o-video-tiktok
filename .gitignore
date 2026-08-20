@@ -11,8 +11,6 @@ yarn-debug.log*
 yarn-error.log*
 
 # Legacy one-off scrapers are not part of the deployable API service.
-amazon-scraper.js
-etsy-scraper.js
 test-scraper.js
 tiktok-video-scraper.js
 tiktok-shop-scraper.js
