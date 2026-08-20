@@ -1899,50 +1899,57 @@ function assertAuthConfigured() {
   process.exit(1);
 }
 
-assertAuthConfigured();
+// Only start listening when run as the entrypoint. Requiring this file — as
+// api-server.test.js does — must not bind a port, launch Chromium, arm the
+// scheduler, or install process-wide signal handlers.
+if (require.main === module) {
+  assertAuthConfigured();
 
-const server = app.listen(PORT, "0.0.0.0", async () => {
-  console.log(`TikTok Scraper API listening on port ${PORT}.`);
-  await browserSupervisor.ensureBrowser().catch((error) => {
-    console.error(
-      `Browser unavailable at startup (${error?.reason || error?.code}); ` +
-        "retrying in the background.",
-    );
+  const server = app.listen(PORT, "0.0.0.0", async () => {
+    console.log(`TikTok Scraper API listening on port ${PORT}.`);
+    await browserSupervisor.ensureBrowser().catch((error) => {
+      console.error(
+        `Browser unavailable at startup (${error?.reason || error?.code}); ` +
+          "retrying in the background.",
+      );
+    });
+    startBrowserHeartbeat();
+    if (channelScheduler.start()) {
+      console.log("Channel scheduler started.");
+    }
   });
-  startBrowserHeartbeat();
-  if (channelScheduler.start()) {
-    console.log("Channel scheduler started.");
+
+  let shuttingDown = false;
+
+  // npm used to sit between the container runtime and node, so SIGTERM never
+  // reached this process and the platform fell back to SIGKILL: in-flight scrapes
+  // were cut and Chromium could outlive its parent. The Dockerfile now execs node
+  // directly, and these handlers make the signal mean something.
+  async function shutdown(signal, exitCode = 0) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`${signal} received; shutting down.`);
+
+    channelScheduler.stop();
+    await new Promise((resolve) => server.close(resolve));
+    await browserSupervisor.close();
+    await orcasChannelsPool?.end().catch(() => {});
+    process.exit(exitCode);
   }
-});
 
-let shuttingDown = false;
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 
-// npm used to sit between the container runtime and node, so SIGTERM never
-// reached this process and the platform fell back to SIGKILL: in-flight scrapes
-// were cut and Chromium could outlive its parent. The Dockerfile now execs node
-// directly, and these handlers make the signal mean something.
-async function shutdown(signal, exitCode = 0) {
-  if (shuttingDown) return;
-  shuttingDown = true;
-  console.log(`${signal} received; shutting down.`);
-
-  channelScheduler.stop();
-  await new Promise((resolve) => server.close(resolve));
-  await browserSupervisor.close();
-  await orcasChannelsPool?.end().catch(() => {});
-  process.exit(exitCode);
+  // Exit loudly rather than limping on in an unknown state. The container's
+  // restart policy is what brings the service back — see docker-compose.yml.
+  process.on("uncaughtException", (error) => {
+    console.error("Uncaught exception:", error);
+    shutdown("uncaughtException", 1);
+  });
+  process.on("unhandledRejection", (reason) => {
+    console.error("Unhandled rejection:", reason);
+    shutdown("unhandledRejection", 1);
+  });
 }
 
-process.on("SIGTERM", () => shutdown("SIGTERM"));
-process.on("SIGINT", () => shutdown("SIGINT"));
-
-// Exit loudly rather than limping on in an unknown state. The container's
-// restart policy is what brings the service back — see docker-compose.yml.
-process.on("uncaughtException", (error) => {
-  console.error("Uncaught exception:", error);
-  shutdown("uncaughtException", 1);
-});
-process.on("unhandledRejection", (reason) => {
-  console.error("Unhandled rejection:", reason);
-  shutdown("unhandledRejection", 1);
-});
+module.exports = { app };
