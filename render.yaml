@@ -1,0 +1,36 @@
+# Deploy config as code, so the health check and disk are not something a person
+# has to remember to tick in the dashboard. Render restarts an instance whose
+# health check fails, and /healthz reports 503 whenever Chromium is disconnected
+# — that is the outer safety net behind the in-process browser supervisor.
+services:
+  - type: web
+    name: tiktok-scraper
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: standard # Chromium needs the RAM; starter (512 MB) OOMs under load.
+    healthCheckPath: /healthz
+    autoDeploy: false
+    disk:
+      # Keeps CAPTCHA-refreshed cookies and scrape history across restarts and
+      # deploys. Without it a restart silently resets both.
+      name: scraper-state
+      mountPath: /app/state
+      sizeGB: 10
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: TIKTOK_COOKIES_PATH
+        value: /app/state/cookies.json
+      # Secrets stay unset here on purpose: fill them in the Render dashboard.
+      - key: API_KEY
+        sync: false
+      - key: TIKTOK_PROXY_HOST
+        sync: false
+      - key: TIKTOK_PROXY_PORT
+        sync: false
+      - key: TIKTOK_PROXY_USERNAME
+        sync: false
+      - key: TIKTOK_PROXY_PASSWORD
+        sync: false
+      - key: TIKTOK_COOKIES_B64
+        sync: false

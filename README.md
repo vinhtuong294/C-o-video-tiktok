@@ -48,6 +48,7 @@ GET /api/video?username=<username>&videoId=<video-id>
 GET /api/shop?productId=<product-id>
 GET /api/channel?username=<username>
 GET /api/channel/history?username=<username>&videoId=<video-id>
+POST /api/captcha/abandon
 ```
 
 Mỗi lần gọi `/api/channel`, view/like/comment/share count của từng video được lưu tự động
@@ -85,6 +86,45 @@ Khi xử lý nhiều mục, backend có thể gọi đồng thời với `Promis
 ```js
 const results = await Promise.all(items.map(item => fetch(item.url).then(response => response.json())));
 ```
+
+## Tự phục hồi khi service down
+
+Service tự đứng dậy ở hai tầng. Tầng trong process xử lý trường hợp hay gặp
+nhất — Chromium chết nhưng Node vẫn sống:
+
+- `browser-supervisor.js` giữ instance Chromium duy nhất. Nó lắng nghe sự kiện
+  `disconnected` **và** kiểm tra `isConnected()` ở mỗi lần đọc, nên một handle
+  đã chết không bao giờ bị coi là sẵn sàng. Request kế tiếp launch lại; nếu
+  launch fail thì lùi theo cấp số nhân giữa `TIKTOK_BROWSER_RETRY_MIN_MS` và
+  `TIKTOK_BROWSER_RETRY_MAX_MS`. Crash không bị tính là launch fail nên không
+  phải chờ cooldown. Cookie được nạp lại sau mỗi lần launch.
+- Heartbeat mỗi `TIKTOK_BROWSER_HEARTBEAT_MS` chạy việc phục hồi đó kể cả khi
+  không có traffic, và giải phóng CAPTCHA hold đã quá hạn.
+- `TIKTOK_MAX_CONCURRENT_PAGES` chặn số tab Chromium mở cùng lúc. Request xếp
+  hàng chờ slot và bỏ cuộc với `PAGE_LIMIT_TIMEOUT` thay vì mở tab tới khi
+  Chromium bị OOM-kill. Trang CAPTCHA đang giữ có thể chiếm thêm một tab.
+- `/healthz` trả 503 khi Chromium không kết nối. Trước đây nó chỉ kiểm tra biến
+  handle còn khác null, nên báo 200 xuyên suốt một sự cố toàn phần.
+- `SIGTERM`/`SIGINT` dừng scheduler, đóng server, đóng browser rồi thoát;
+  `uncaughtException`/`unhandledRejection` thoát với mã 1 để supervisor khởi
+  động lại thay vì chạy tiếp trong trạng thái không xác định.
+
+Tầng ngoài process lo phần restart thật sự: `Dockerfile` exec thẳng `node`
+(npm không forward SIGTERM) và khai báo `HEALTHCHECK`; `docker-compose.yml` đặt
+`restart: unless-stopped`; `render.yaml` khai báo `healthCheckPath: /healthz`.
+
+### CAPTCHA không còn khoá cứng service
+
+Khi trang CAPTCHA đang giữ bị đóng hoặc Chromium crash, session trước đây rơi
+vào trạng thái `error` mà **không endpoint nào xoá được** —
+`POST /api/captcha/complete` trả 409 và không bao giờ chạy tới bước clear — nên
+`captchaDetected` kẹt `true` và mọi route TikTok fail closed cho tới khi
+redeploy. Giờ hold được giải phóng và lần scrape sau sẽ phát hiện lại challenge
+mới. Ngoài ra:
+
+- `POST /api/captcha/abandon` cho operator bỏ hold thủ công bất cứ lúc nào.
+- `TIKTOK_CAPTCHA_MAX_HOLD_MS` (mặc định 0 = tắt) tự giải phóng hold không ai
+  giải sau khoảng thời gian đặt ra.
 
 ## Bảo mật và bảo trì
 

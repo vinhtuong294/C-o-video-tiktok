@@ -19,6 +19,10 @@ const {
   classifyProductImage,
 } = require("./image-classifier");
 const { createProxyCircuit } = require("./proxy-circuit");
+const {
+  createBrowserSupervisor,
+  createPageLimiter,
+} = require("./browser-supervisor");
 const { classifyTikTokPageState } = require("./tiktok-page-state");
 const {
   collectChannelPayloadItems,
@@ -175,7 +179,7 @@ const channelScheduler = createChannelScheduler({
   channelDelayMaxMs: process.env.TIKTOK_CHANNEL_SCHEDULER_DELAY_MAX_MS,
   maxChannelsPerRun: process.env.TIKTOK_CHANNEL_SCHEDULER_MAX_CHANNELS,
   shouldStop: () => {
-    if (!globalBrowser) return "BROWSER_NOT_READY";
+    if (!browserSupervisor.isReady()) return "BROWSER_NOT_READY";
     if (captchaDetected) return "CAPTCHA_DETECTED";
     if (!proxyConfigured) return "PROXY_NOT_CONFIGURED";
     if (proxyAuthCircuit.isBlocked()) return "PROXY_AUTH_FAILED";
@@ -184,7 +188,37 @@ const channelScheduler = createChannelScheduler({
   log: (message) => console.log(`[channel-scheduler] ${message}`),
 });
 
-let globalBrowser = null;
+const CAPTCHA_MAX_HOLD_MS = boundedInteger(
+  process.env.TIKTOK_CAPTCHA_MAX_HOLD_MS,
+  0,
+  0,
+  24 * 60 * 60_000,
+);
+const BROWSER_HEARTBEAT_MS = boundedInteger(
+  process.env.TIKTOK_BROWSER_HEARTBEAT_MS,
+  30_000,
+  5_000,
+  10 * 60_000,
+);
+
+const pageLimiter = createPageLimiter({
+  maxConcurrent: process.env.TIKTOK_MAX_CONCURRENT_PAGES,
+  acquireTimeoutMs: process.env.TIKTOK_PAGE_ACQUIRE_TIMEOUT_MS,
+});
+
+const browserSupervisor = createBrowserSupervisor({
+  launch: launchChromium,
+  // Cookies live in the browser, so a relaunch has to reload them or every
+  // page after a crash would browse logged out.
+  onReady: async () => {
+    cookies = loadCookies();
+    console.log(`Loaded ${cookies.length} TikTok cookies.`);
+  },
+  minRetryDelayMs: process.env.TIKTOK_BROWSER_RETRY_MIN_MS,
+  maxRetryDelayMs: process.env.TIKTOK_BROWSER_RETRY_MAX_MS,
+  log: (message) => console.log(`[browser] ${message}`),
+});
+
 let cookies = [];
 let captchaDetected = false;
 let captchaDetectedAt = null;
@@ -505,12 +539,36 @@ async function findRenderedProductImage(page) {
     .catch(() => null);
 }
 
+function captchaHoldExpired() {
+  if (CAPTCHA_MAX_HOLD_MS <= 0 || !captchaDetectedAt) return false;
+  const heldForMs = Date.now() - Date.parse(captchaDetectedAt);
+  return Number.isFinite(heldForMs) && heldForMs >= CAPTCHA_MAX_HOLD_MS;
+}
+
 async function refreshCaptchaSession() {
   if (captchaSession.status !== "required") return captchaStatusPayload();
   const page = captchaSession.page;
   if (!page || page.isClosed()) {
-    captchaSession.status = "error";
-    captchaSession.error = "CAPTCHA_PAGE_CLOSED";
+    // The retained challenge page is gone (Chromium crashed, or the tab was
+    // closed). Nobody can solve a CAPTCHA that no longer exists. This used to
+    // park the session in an `error` state that no endpoint could clear —
+    // /api/captcha/complete answered 409 and never reached clearCaptchaSession
+    // — so `captchaDetected` stayed true and every TikTok route failed closed
+    // until someone redeployed. Release the hold instead; the next scrape
+    // re-detects a live challenge and retains a fresh page.
+    console.warn(
+      `Released CAPTCHA hold for ${captchaSession.entityType} ${captchaSession.entityId}: CAPTCHA_PAGE_CLOSED.`,
+    );
+    await clearCaptchaSession();
+    return captchaStatusPayload();
+  }
+
+  if (captchaHoldExpired()) {
+    console.warn(
+      `Released CAPTCHA hold for ${captchaSession.entityType} ${captchaSession.entityId}: ` +
+        `unsolved for more than ${CAPTCHA_MAX_HOLD_MS}ms.`,
+    );
+    await clearCaptchaSession();
     return captchaStatusPayload();
   }
 
@@ -616,9 +674,7 @@ function loadCookies() {
   return [];
 }
 
-async function initBrowser() {
-  cookies = loadCookies();
-  console.log(`Loaded ${cookies.length} TikTok cookies.`);
+async function launchChromium() {
   if (!proxyConfigured) {
     console.error(
       "PROXY_NOT_CONFIGURED: TikTok endpoints will fail closed until all " +
@@ -647,23 +703,52 @@ async function initBrowser() {
     launchArgs.push(`--proxy-server=http://${proxyServer}`);
   }
 
+  // Failures propagate on purpose: the supervisor owns retry and backoff, and
+  // swallowing them here is what used to leave the service permanently down.
+  return puppeteer.launch({
+    headless: true,
+    timeout: launchTimeoutMs,
+    args: launchArgs,
+  });
+}
+
+// Every scrape route starts here. A disconnected Chromium is relaunched on the
+// spot, so a crash costs one slow request instead of a manual redeploy.
+async function requireBrowser(res, details = {}) {
   try {
-    globalBrowser = await puppeteer.launch({
-      headless: true,
-      timeout: launchTimeoutMs,
-      args: launchArgs,
-    });
-    console.log("Browser is ready.");
+    return await browserSupervisor.ensureBrowser();
   } catch (error) {
-    console.error("Failed to start browser:", error);
+    res.status(503).json({
+      status: "error",
+      message: error?.code || "BROWSER_NOT_READY",
+      retryAfterMs: error?.retryAfterMs ?? null,
+      ...details,
+    });
+    return null;
   }
+}
+
+function sendPageLimitBusy(res, details = {}) {
+  const limits = pageLimiter.getStatus();
+  return res.status(503).json({
+    status: "error",
+    message: "PAGE_LIMIT_TIMEOUT",
+    maxConcurrentPages: limits.maxConcurrent,
+    ...details,
+  });
 }
 
 app.get("/healthz", (_req, res) => {
   const proxyStatus = proxyAuthCircuit.status();
-  res.status(globalBrowser ? 200 : 503).json({
-    status: globalBrowser ? "ok" : "starting",
-    browserReady: Boolean(globalBrowser),
+  // Readiness means "Chromium answers right now", not "we once had a handle".
+  // A stale object used to keep this endpoint green through a total outage, so
+  // no supervisor ever restarted the container.
+  const browserStatus = browserSupervisor.getStatus();
+  res.status(browserStatus.ready ? 200 : 503).json({
+    status: browserStatus.ready ? "ok" : browserStatus.state,
+    browserReady: browserStatus.ready,
+    browser: browserStatus,
+    pages: pageLimiter.getStatus(),
     captchaDetected,
     captchaDetectedAt,
     proxyConfigured,
@@ -876,6 +961,23 @@ app.post("/api/captcha/complete", async (_req, res) => {
   }
 });
 
+// Operator escape hatch: give up on the held challenge and unblock scraping.
+// /api/captcha/complete deliberately refuses to clear an unsolved session, so
+// without this there is no way back other than restarting the process.
+app.post("/api/captcha/abandon", async (_req, res) => {
+  const abandoned = captchaStatusPayload();
+  await clearCaptchaSession();
+  console.warn(
+    `CAPTCHA hold abandoned by operator (was ${abandoned.status} for ` +
+      `${abandoned.entityType || "unknown"} ${abandoned.entityId || ""}).`,
+  );
+  return res.json({
+    status: "success",
+    abandoned,
+    captcha: captchaStatusPayload(),
+  });
+});
+
 app.get("/api/video-file", async (req, res) => {
   const { username, videoId } = req.query;
   if (!proxyConfigured)
@@ -955,11 +1057,8 @@ app.get("/api/channel", async (req, res) => {
       ? Math.min(500, CHANNEL_BACKFILL_MAX_VIDEOS)
       : 12;
 
-  if (!globalBrowser) {
-    return res
-      .status(503)
-      .json({ status: "error", message: "Browser is not ready" });
-  }
+  const browser = await requireBrowser(res);
+  if (!browser) return;
   if (captchaDetected) {
     return sendCaptchaDetected(res, { username });
   }
@@ -976,10 +1075,12 @@ app.get("/api/channel", async (req, res) => {
   const capturedVideoIds = new Set();
   const responseTasks = [];
   let page;
+  let pageSlot = null;
   let proxyVerified = false;
 
   try {
-    page = await globalBrowser.newPage();
+    pageSlot = await pageLimiter.acquire();
+    page = await browser.newPage();
     await page.setViewport(CAPTCHA_VIEWPORT);
     if (proxyUsername && proxyPassword) {
       await page.authenticate({
@@ -1294,6 +1395,7 @@ app.get("/api/channel", async (req, res) => {
       videos: videosWithHistory,
     });
   } catch (error) {
+    if (error?.code === "PAGE_LIMIT_TIMEOUT") return sendPageLimitBusy(res);
     console.error(`Channel scraping failed for ${username}:`, error.message);
     return res.status(500).json({
       status: "error",
@@ -1304,6 +1406,7 @@ app.get("/api/channel", async (req, res) => {
     if (proxyAttempt.probe && !proxyVerified) {
       proxyAuthCircuit.releaseProbe(proxyAttempt);
     }
+    if (pageSlot) pageSlot.release();
     if (page) await page.close().catch(() => {});
   }
 });
@@ -1370,11 +1473,8 @@ app.get("/api/video", async (req, res) => {
       .json({ status: "error", message: "Missing username or videoId" });
   }
 
-  if (!globalBrowser) {
-    return res
-      .status(503)
-      .json({ status: "error", message: "Browser is not ready" });
-  }
+  const browser = await requireBrowser(res);
+  if (!browser) return;
   if (captchaDetected) {
     return sendCaptchaDetected(res, { username, videoId });
   }
@@ -1388,10 +1488,12 @@ app.get("/api/video", async (req, res) => {
 
   const url = `https://www.tiktok.com/@${encodeURIComponent(username)}/video/${encodeURIComponent(videoId)}`;
   let page;
+  let pageSlot = null;
   let proxyVerified = false;
 
   try {
-    page = await globalBrowser.newPage();
+    pageSlot = await pageLimiter.acquire();
+    page = await browser.newPage();
     await page.setViewport(CAPTCHA_VIEWPORT);
     if (proxyUsername && proxyPassword) {
       await page.authenticate({
@@ -1519,12 +1621,14 @@ app.get("/api/video", async (req, res) => {
     }
     return res.json({ status: "success", username, videoId, ...responseData });
   } catch (error) {
+    if (error?.code === "PAGE_LIMIT_TIMEOUT") return sendPageLimitBusy(res);
     console.error(`Video scraping failed for ${videoId}:`, error.message);
     return res.status(500).json({ status: "error", message: error.message });
   } finally {
     if (proxyAttempt.probe && !proxyVerified) {
       proxyAuthCircuit.releaseProbe(proxyAttempt);
     }
+    if (pageSlot) pageSlot.release();
     if (page) await page.close();
   }
 });
@@ -1538,11 +1642,8 @@ app.get("/api/shop", async (req, res) => {
       .json({ status: "error", message: "Missing productId" });
   }
 
-  if (!globalBrowser) {
-    return res
-      .status(503)
-      .json({ status: "error", message: "Browser is not ready" });
-  }
+  const browser = await requireBrowser(res);
+  if (!browser) return;
   if (captchaDetected) {
     return sendCaptchaDetected(res, { productId });
   }
@@ -1556,10 +1657,12 @@ app.get("/api/shop", async (req, res) => {
 
   const url = `https://shop.tiktok.com/us/pdp/${encodeURIComponent(productId)}`;
   let page;
+  let pageSlot = null;
   let proxyVerified = false;
 
   try {
-    page = await globalBrowser.newPage();
+    pageSlot = await pageLimiter.acquire();
+    page = await browser.newPage();
     await page.setViewport(CAPTCHA_VIEWPORT);
     if (proxyUsername && proxyPassword) {
       await page.authenticate({
@@ -1775,31 +1878,32 @@ app.get("/api/shop", async (req, res) => {
       height: imageDimensions.height,
     });
   } catch (error) {
+    if (error?.code === "PAGE_LIMIT_TIMEOUT") return sendPageLimitBusy(res);
     console.error(`Shop scraping failed for ${productId}:`, error.message);
     return res.status(500).json({ status: "error", message: error.message });
   } finally {
     if (proxyAttempt.probe && !proxyVerified) {
       proxyAuthCircuit.releaseProbe(proxyAttempt);
     }
+    if (pageSlot) pageSlot.release();
     if (page) await page.close();
   }
 });
 
 app.get("/api/amazon/trends", async (req, res) => {
   const { keyword } = req.query;
-  if (!globalBrowser) {
-    return res
-      .status(503)
-      .json({ status: "error", message: "Browser is not ready" });
-  }
+  const browser = await requireBrowser(res);
+  if (!browser) return;
 
   const url = keyword
     ? `https://www.amazon.com/s?k=${encodeURIComponent(keyword)}`
     : "https://www.amazon.com/gp/movers-and-shakers/";
   let page;
+  let pageSlot = null;
 
   try {
-    page = await globalBrowser.newPage();
+    pageSlot = await pageLimiter.acquire();
+    page = await browser.newPage();
     if (proxyUsername && proxyPassword) {
       await page.authenticate({
         username: proxyUsername,
@@ -1890,28 +1994,29 @@ app.get("/api/amazon/trends", async (req, res) => {
     console.log(`✅ Cào thành công Amazon Trend: ${url}`);
     res.json({ status: "success", count: data.length, data });
   } catch (error) {
+    if (error?.code === "PAGE_LIMIT_TIMEOUT") return sendPageLimitBusy(res);
     console.error(`Amazon scraping failed:`, error.message);
     return res.status(500).json({ status: "error", message: error.message });
   } finally {
+    if (pageSlot) pageSlot.release();
     if (page) await page.close();
   }
 });
 
 app.get("/api/etsy/trends", async (req, res) => {
   const { keyword } = req.query;
-  if (!globalBrowser) {
-    return res
-      .status(503)
-      .json({ status: "error", message: "Browser is not ready" });
-  }
+  const browser = await requireBrowser(res);
+  if (!browser) return;
 
   const url = keyword
     ? `https://www.etsy.com/search?q=${encodeURIComponent(keyword)}&order=most_relevant`
     : "https://www.etsy.com/trends";
   let page;
+  let pageSlot = null;
 
   try {
-    page = await globalBrowser.newPage();
+    pageSlot = await pageLimiter.acquire();
+    page = await browser.newPage();
     if (proxyUsername && proxyPassword) {
       await page.authenticate({
         username: proxyUsername,
@@ -1976,17 +2081,69 @@ app.get("/api/etsy/trends", async (req, res) => {
     console.log(`✅ Cào thành công Etsy Trend: ${url}`);
     res.json({ status: "success", count: data.length, data });
   } catch (error) {
+    if (error?.code === "PAGE_LIMIT_TIMEOUT") return sendPageLimitBusy(res);
     console.error(`Etsy scraping failed:`, error.message);
     return res.status(500).json({ status: "error", message: error.message });
   } finally {
+    if (pageSlot) pageSlot.release();
     if (page) await page.close();
   }
 });
 
-app.listen(PORT, "0.0.0.0", async () => {
+// Keeps recovery running when nothing is calling the API. Without it a service
+// that crashed Chromium at 03:00 would stay down until the next request rather
+// than healing on its own, and an abandoned CAPTCHA hold would never expire.
+function startBrowserHeartbeat() {
+  const timer = setInterval(() => {
+    browserSupervisor.ensureBrowser().catch(() => {});
+    if (captchaDetected) refreshCaptchaSession().catch(() => {});
+  }, BROWSER_HEARTBEAT_MS);
+  if (typeof timer.unref === "function") timer.unref();
+  return timer;
+}
+
+const server = app.listen(PORT, "0.0.0.0", async () => {
   console.log(`TikTok Scraper API listening on port ${PORT}.`);
-  await initBrowser();
+  await browserSupervisor.ensureBrowser().catch((error) => {
+    console.error(
+      `Browser unavailable at startup (${error?.reason || error?.code}); ` +
+        "retrying in the background.",
+    );
+  });
+  startBrowserHeartbeat();
   if (channelScheduler.start()) {
     console.log("Channel scheduler started.");
   }
+});
+
+let shuttingDown = false;
+
+// npm used to sit between the container runtime and node, so SIGTERM never
+// reached this process and the platform fell back to SIGKILL: in-flight scrapes
+// were cut and Chromium could outlive its parent. The Dockerfile now execs node
+// directly, and these handlers make the signal mean something.
+async function shutdown(signal, exitCode = 0) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal} received; shutting down.`);
+
+  channelScheduler.stop();
+  await new Promise((resolve) => server.close(resolve));
+  await browserSupervisor.close();
+  await orcasChannelsPool?.end().catch(() => {});
+  process.exit(exitCode);
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+
+// Exit loudly rather than limping on in an unknown state. The container's
+// restart policy is what brings the service back — see docker-compose.yml.
+process.on("uncaughtException", (error) => {
+  console.error("Uncaught exception:", error);
+  shutdown("uncaughtException", 1);
+});
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled rejection:", reason);
+  shutdown("unhandledRejection", 1);
 });

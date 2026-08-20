@@ -1,0 +1,43 @@
+# Restart policy lives here rather than in someone's memory of how the service
+# was started. Chromium is memory-hungry and the scraper is long-running, so the
+# container is expected to die occasionally — the point is that it comes back.
+services:
+  tiktok-scraper:
+    build: .
+    image: tiktok-scraper:local
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORT: "3000"
+      # Anchors cookies, channel-history/, and video-cache/ onto the volume
+      # below — they all default to living beside the cookie file.
+      TIKTOK_COOKIES_PATH: /app/state/cookies.json
+    ports:
+      - "3000:3000"
+    # Chromium needs more than the default 64 MB of /dev/shm or it crashes tabs
+    # under load. The app also passes --disable-dev-shm-usage as a second guard.
+    shm_size: "1gb"
+    # A tab-per-request scraper will happily use everything it is given. Cap it
+    # so the kernel kills this container rather than its neighbours, and let the
+    # restart policy bring it back.
+    mem_limit: 2g
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+    # Cookies refreshed after a manual CAPTCHA solve, scrape history, and the
+    # video cache are written to disk. Without a volume every restart throws
+    # them away and the next CAPTCHA has to be solved from scratch.
+    volumes:
+      - scraper-state:/app/state
+    stop_grace_period: 30s
+
+volumes:
+  scraper-state:
